@@ -21,6 +21,7 @@ Read it before changing anything, and update it when a decision changes.
 - Each row = one day. The date column sits on the left (weekday + day number; today has a filled blue circle, past days are dimmed).
 - **Folded row** shows a preview: the **first two non-empty lines** of the day (to-dos show their checkbox, list items their bullet/number), plus a meta line with **to-dos done / total** and the **number of note links**. Empty days say "Nothing planned".
   - Why first lines and not a generated summary: it's predictable, instant, works offline, and you control it — whatever you write first is what you see. (An AI summary could come later.)
+- Preview lines use exactly the same geometry as editor lines (16/24px text, 3px padding, 22px marker), and the placeholder/caret start where the first letter goes, so nothing jumps when a row rolls out.
 - **Tap a row** → it rolls out (animated) into a full editor for that day. Only one day is open at a time. The date stays pinned at the top-left while you scroll a long day.
 - **Tap the date again** (or "Fold") → it folds back.
 - Opening an empty day puts the cursor in it right away.

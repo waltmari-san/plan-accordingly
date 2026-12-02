@@ -80,14 +80,18 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 .day.past:not(.open) .dn{color:var(--muted)}
 .day.open:not(.today) .dn{background:var(--surface)}
 .dr{min-width:0;padding:12px 0 10px}
-.dsum{width:100%;border:0;background:none;padding:2px 0;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:54px;justify-content:center;color:var(--text)}
-.ln{display:flex;align-items:center;gap:7px;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ln>span{overflow:hidden;text-overflow:ellipsis}
-.ln+.ln{color:var(--muted);font-size:14px}
-.ln.hd{font-weight:600}
-.ln.done span{text-decoration:line-through;color:var(--muted)}
+.dsum{width:100%;border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;min-height:54px;justify-content:flex-start;color:var(--text)}
+/* preview lines mirror editor blocks exactly, so nothing moves when a day rolls out */
+.ln{display:flex;align-items:flex-start;gap:6px;padding:3px 0;padding-left:calc(var(--l,0)*24px);font-size:16px;line-height:24px;white-space:nowrap;overflow:hidden;min-width:0}
+.ln>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ln+.ln{color:var(--muted)}
+.ln.hd{font-weight:650}
+.ln.done>span{text-decoration:line-through;text-decoration-color:var(--faint);color:var(--muted)}
 .ln.empty{color:var(--faint)}
-.ln .bx{flex:none;width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line2);display:inline-flex;align-items:center;justify-content:center}
+.ln .mk{flex:none;width:22px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.ln .mk.num{font-size:15px;font-variant-numeric:tabular-nums;justify-content:flex-end;padding-right:3px;width:24px}
+.ln .bul{width:6px;height:6px;border-radius:999px;background:var(--accent)}
+.ln .bx{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center;color:transparent}
 .ln.done .bx{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .dmeta{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-top:3px}
 .dmeta span{display:inline-flex;align-items:center;gap:4px}
@@ -103,7 +107,7 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 /* ---------- editor ---------- */
 .ed{font-size:16px;line-height:1.5;color:var(--text)}
 .ed .tail{min-height:44px;cursor:text}
-.blk{display:flex;align-items:flex-start;gap:6px;padding:3px 0;padding-left:calc(var(--l,0)*24px);min-height:30px}
+.blk{position:relative;display:flex;align-items:flex-start;gap:6px;padding:3px 0;padding-left:calc(var(--l,0)*24px);min-height:30px}
 .blk .tx{flex:1;min-width:0;outline:none;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;min-height:24px;caret-color:var(--accent)}
 .blk .mk{flex:none;width:22px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .blk .mk.num{font-size:15px;font-variant-numeric:tabular-nums;justify-content:flex-end;padding-right:3px;width:24px}
@@ -120,8 +124,8 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 .b-code .tx{font-family:var(--mono);font-size:15px;line-height:1.5;background:var(--surface);border-radius:10px;padding:10px 12px;white-space:pre-wrap}
 .b-hr .tx{display:flex;align-items:center;min-height:24px}
 .b-hr hr{flex:1;border:0;border-top:1px solid var(--line2);margin:0}
-.blk.act .tx:empty::before{content:attr(data-ph);color:var(--faint);pointer-events:none}
-.ed.empty .blk:first-child:not(.act) .tx:empty::before{content:attr(data-eph);color:var(--faint)}
+.blk .ph{position:absolute;right:0;pointer-events:none;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed.ed-empty .blk:first-child:not(.act) .tx:empty::before{content:attr(data-eph);color:var(--faint)}
 .tx b{font-weight:650}
 .tx code{font-family:var(--mono);font-size:.88em;background:var(--surface);border-radius:5px;padding:1px 5px}
 .b-code .tx code{background:none;padding:0}
@@ -495,8 +499,20 @@ class Editor {
     const old = el.querySelector(':scope>.mk');
     if (old && old.outerHTML !== mk) old.remove();
     if (mk && (!old || old.outerHTML !== mk)) el.insertBefore(frag(mk), b.tx);
-    b.tx.dataset.ph = PH[b.t] || '';
     b.tx.dataset.eph = this.eph;
+    this.updPh(b);
+  }
+  /* "Type '/' for commands" etc.: a separate overlay placed exactly where the first letter will go,
+     so the caret starts top-left like real text (a ::before inside the editable line made iOS put the caret elsewhere) */
+  updPh(b) {
+    let ph = b.el.querySelector(':scope>.ph');
+    if (!(this.active === b && !b.x)) { if (ph) ph.remove(); return; }
+    if (!ph) { ph = document.createElement('span'); ph.className = 'ph'; ph.setAttribute('aria-hidden', 'true'); b.el.appendChild(ph); }
+    ph.textContent = PH[b.t] || '';
+    const cs = getComputedStyle(b.tx);
+    ph.style.font = cs.font; ph.style.letterSpacing = cs.letterSpacing;
+    ph.style.left = (b.tx.offsetLeft + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) + 'px';
+    ph.style.top = (b.tx.offsetTop + parseFloat(cs.paddingTop)) + 'px';
   }
   paint(b) {
     this.chrome(b);
@@ -507,8 +523,8 @@ class Editor {
   repaintAll() { for (const b of this.blocks) if (b !== this.active) this.paint(b); }
   rawSet(b) { b.tx.textContent = b.x + (b.t === 'code' && b.x.endsWith('\n') ? '​' : ''); }
   renumber() { olNums(this.blocks); for (const b of this.blocks) if (b.t === 'ol') { const m = b.el.querySelector(':scope>.mk'); if (m) m.textContent = b.n + '.'; } }
-  updEmpty() { this.host.classList.toggle('empty', this.blocks.length === 1 && this.blocks[0].t === 'p' && !this.blocks[0].x); }
-  changed() { this.updEmpty(); this.onChange(this.md()); }
+  updEmpty() { this.host.classList.toggle('ed-empty', this.blocks.length === 1 && this.blocks[0].t === 'p' && !this.blocks[0].x); }
+  changed() { this.updEmpty(); if (this.active) this.updPh(this.active); this.onChange(this.md()); }
   insert(i, nb) { this.blocks.splice(i, 0, nb); const el = this.mk(nb); this.bl.insertBefore(el, this.bl.children[i] || null); return nb; }
   remove(b) {
     const i = this.idx(b); if (i < 0) return;
@@ -520,7 +536,7 @@ class Editor {
     if (this.active && this.active !== b) { const o = this.active; this.active = null; this.paint(o); }
     this.active = b; ACTIVE_ED = this;
     this.chrome(b);
-    b.tx.contentEditable = CE; this.rawSet(b);
+    b.tx.contentEditable = CE; this.rawSet(b); this.updPh(b);
     b.tx.focus({ preventScroll: true });
     setSel(b.tx, off == null ? b.x.length : Math.max(0, Math.min(off, b.x.length)));
     document.documentElement.classList.add('editing'); renderBar();
@@ -582,6 +598,7 @@ class Editor {
     let raw = b.tx.textContent.replace(/​/g, '');
     if (b.t !== 'code' && raw.includes('\n')) { const s = selInfo(b.tx); raw = raw.replace(/\n/g, ' '); b.x = raw; this.rawSet(b); setSel(b.tx, s.start); }
     b.x = raw;
+    this.updPh(b);
     this.shortcut(b);
     this.trigger(b);
     this.changed();
@@ -875,7 +892,7 @@ function head(h1, sub, right = '') {
    THIS WEEK
    ========================================================= */
 let wkOff = 0, openDay = null, dayEd = null;
-const BX = `<i class="bx">${I('check', 10, 3.2)}</i>`, BXO = '<i class="bx"></i>';
+const BX = `<span class="mk"><i class="bx">${I('check', 14, 2.6)}</i></span>`, BXO = `<span class="mk"><i class="bx">${I('check', 14, 2.6)}</i></span>`;
 function daySummary(md) {
   const bs = parseMd(md); olNums(bs);
   const lines = []; let td = 0, tt = 0, links = 0;
@@ -885,8 +902,8 @@ function daySummary(md) {
     let tx = plain(b.x).trim();
     if (!tx || isHr(b) || lines.length >= 2) continue;
     if (b.t === 'code') tx = tx.split('\n')[0];
-    const pre = b.t === 'todo' ? (b.c ? BX : BXO) : b.t === 'ul' ? '• ' : b.t === 'ol' ? b.n + '. ' : '';
-    lines.push(`<span class="ln${b.t === 'todo' && b.c ? ' done' : ''}${/^h/.test(b.t) ? ' hd' : ''}">${pre}<span>${esc(tx)}</span></span>`);
+    const pre = b.t === 'todo' ? (b.c ? BX : BXO) : b.t === 'ul' ? '<span class="mk"><i class="bul"></i></span>' : b.t === 'ol' ? `<span class="mk num">${b.n}.</span>` : '';
+    lines.push(`<span class="ln${b.t === 'todo' && b.c ? ' done' : ''}${/^h/.test(b.t) ? ' hd' : ''}" style="--l:${LIST.has(b.t) ? (b.l || 0) : 0}">${pre}<span>${esc(tx)}</span></span>`);
   }
   return { lines, td, tt, links };
 }
