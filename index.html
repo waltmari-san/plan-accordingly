@@ -1385,7 +1385,7 @@ $('#importFile').addEventListener('change', (e) => {
 });
 /* =========================================================
    Cloud sync (Supabase) — personal data, owner-only
-   - Sign in with a 6-digit email code (works inside the Home Screen app).
+   - Sign in with email + password (works inside the Home Screen app).
    - Table public.items, one row per day / note / folder, row-level security = only the owner.
    - Offline first: localStorage stays the working copy. Pull, merge (newest edit wins), push.
    ========================================================= */
@@ -1505,43 +1505,90 @@ function refreshAfterSync() {
   renderWeek(); renderNotes();
   if (NAV.length) showNotePage(); else if ($('#notepage')) closeNotePage(true);
 }
-function signInSheet() {
-  const { L, close } = sheet(`<p class="sh-t">Sign in to sync</p>
-    <p class="sh-s">Your days and notes are saved to your own account, so every device shows the same thing. Only you can read them. We’ll email you a code — no password.</p>
-    <div data-step="1"><label class="field"><span>Email</span><input type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="you@example.com"></label>
-      <div style="height:12px"></div><button class="btn-primary" type="button" data-send>Send code</button></div>
-    <div data-step="2" hidden><label class="field"><span data-to></span><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" enterkeyhint="done" placeholder="Code from the email"></label>
-      <div style="height:12px"></div><button class="btn-primary" type="button" data-verify>Sign in</button><button class="btn" type="button" data-back style="width:100%;margin-top:6px;font-weight:500;justify-content:center">Use a different email</button></div>
-    <p class="sh-s" data-msg style="margin:12px 4px 0;color:var(--danger)" hidden></p>`);
-  const em = $('[data-step="1"] input', L), code = $('[data-step="2"] input', L), msg = $('[data-msg]', L);
-  const say = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
-  const busy = (b, on, label) => { b.disabled = on; b.style.opacity = on ? .6 : 1; if (label) b.textContent = label; };
+/* Sign-in: email + password. (New free Supabase projects can't put a code into their emails, and an email link
+   would open Safari instead of the Home Screen app.) Confirm / reset links land on this page and are handled by authFromLink(). */
+const SITE = location.origin + location.pathname;
+function signInSheet(mode = 'in') {
+  const { L, close } = sheet(`<p class="sh-t" data-title></p><p class="sh-s" data-sub></p>
+    <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com"></label>
+    <div style="height:8px"></div>
+    <label class="field" data-pw><span>Password</span><input type="password" name="password" autocomplete="current-password" placeholder="At least 8 characters" enterkeyhint="go"></label>
+    <div style="height:12px"></div><button class="btn-primary" type="button" data-go></button>
+    <p class="sh-s" data-msg style="margin:12px 4px 0" hidden></p>
+    <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="btn" type="button" data-switch style="font-weight:500;padding:0 4px"></button><button class="btn" type="button" data-forgot style="font-weight:500;padding:0 4px">Forgot password?</button></div>`);
+  const em = $('input[type=email]', L), pw = $('input[type=password]', L), go = $('[data-go]', L), msg = $('[data-msg]', L);
+  const say = (t, ok) => { msg.textContent = t || ''; msg.hidden = !t; msg.style.color = ok ? 'var(--teal)' : 'var(--danger)'; };
+  const TXT = {
+    in: ['Sign in to sync', 'Your days and notes are saved to your own account, so every device shows the same thing. Only you can read them.', 'Sign in', 'New here? Create account'],
+    up: ['Create account', 'Pick any password. We’ll email you a link to confirm the address once — then sign in here.', 'Create account', 'Have an account? Sign in'],
+    reset: ['Reset password', 'We’ll email you a link. Open it, set a new password, then sign in here with it.', 'Send reset link', 'Back to sign in']
+  };
+  const show = (m) => {
+    mode = m; const t = TXT[m];
+    $('[data-title]', L).textContent = t[0]; $('[data-sub]', L).textContent = t[1]; go.textContent = t[2]; $('[data-switch]', L).textContent = t[3];
+    $('[data-pw]', L).hidden = m === 'reset'; $('[data-forgot]', L).hidden = m !== 'in';
+    pw.autocomplete = m === 'up' ? 'new-password' : 'current-password'; say('');
+  };
+  show(mode);
   em.value = (AUTH && AUTH.user.email) || localStorage.getItem('pa.lastEmail') || '';
-  em.focus();
-  const send = async () => {
-    const e = em.value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) return say('That doesn’t look like an email address.');
-    const b = $('[data-send]', L); busy(b, true, 'Sending…'); say('');
+  (em.value ? pw : em).focus();
+  const nice = (m) => /invalid login/i.test(m) ? 'Email or password is wrong.' : /not confirmed/i.test(m) ? 'Confirm your email first — tap the link in the email we sent, then sign in.'
+    : /rate|seconds|security purposes/i.test(m) ? 'Too many tries — wait a minute and try again.' : /already registered/i.test(m) ? 'This email already has an account — sign in instead.' : m;
+  const submit = async () => {
+    const e = em.value.trim(), p = pw.value;
+    if (!/^\S+@\S+\.\S+$/.test(e)) return say('That doesn’t look like an email address.');
+    if (mode !== 'reset' && p.length < (mode === 'up' ? 8 : 1)) return say(mode === 'up' ? 'Use at least 8 characters.' : 'Enter your password.');
+    const label = go.textContent; go.disabled = true; go.style.opacity = .6; go.textContent = '…'; say('');
+    localStorage.setItem('pa.lastEmail', e);
     try {
-      await sbFetch('/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email: e, create_user: true }) }, false);
-      localStorage.setItem('pa.lastEmail', e);
-      $('[data-step="1"]', L).hidden = true; $('[data-step="2"]', L).hidden = false; $('[data-to]', L).textContent = 'Code sent to ' + e; code.focus();
-    } catch (err) { say(/rate|seconds|security purposes/i.test(err.message) ? 'Too many codes asked for — wait a minute and try again.' : err.message); }
-    busy(b, false, 'Send code');
+      if (mode === 'in') {
+        setAuth(await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: e, password: p }) }, false));
+        close(); toast('Signed in — syncing…'); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced');
+        return;
+      }
+      if (mode === 'up') {
+        const b = await sbFetch('/auth/v1/signup?redirect_to=' + encodeURIComponent(SITE), { method: 'POST', body: JSON.stringify({ email: e, password: p }) }, false);
+        if (b && b.access_token) { setAuth(b); close(); toast('Account created — syncing…'); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced'); return; }
+        show('in'); pw.value = p; say('Almost done: open the email from Supabase and tap the confirm link. Then come back and tap Sign in.', true);
+      } else {
+        await sbFetch('/auth/v1/recover?redirect_to=' + encodeURIComponent(SITE), { method: 'POST', body: JSON.stringify({ email: e }) }, false);
+        show('in'); say('Reset link sent. Open it, choose a new password, then sign in here with it.', true);
+      }
+    } catch (err) { say(nice(err.message)); }
+    go.disabled = false; go.style.opacity = 1; if (go.textContent === '…') go.textContent = label;
   };
-  const verify = async () => {
-    const c = code.value.replace(/\D/g, ''); if (c.length < 6) return say('Enter the code from the email.');
-    const b = $('[data-verify]', L); busy(b, true, 'Signing in…'); say('');
-    try {
-      setAuth(await sbFetch('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'email', email: em.value.trim(), token: c }) }, false));
-      close(); toast('Signed in — syncing…');
-      await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced');
-    } catch (err) { say(/expired|invalid/i.test(err.message) ? 'That code is wrong or expired. Check the email or send a new one.' : err.message); busy(b, false, 'Sign in'); }
+  go.addEventListener('click', submit);
+  $('[data-switch]', L).addEventListener('click', () => show(mode === 'in' ? 'up' : 'in'));
+  $('[data-forgot]', L).addEventListener('click', () => show('reset'));
+  for (const inp of [em, pw]) inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); if (inp === em && mode !== 'reset') pw.focus(); else submit(); } });
+}
+/* Links from Supabase emails come back here with #access_token=…&type=signup|recovery (or #error=…). */
+async function authFromLink() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get('access_token') && !h.get('error')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (h.get('error')) return toast(/expired/i.test(h.get('error_description') || h.get('error_code') || '') ? 'That link has expired — ask for a new one in settings.' : 'Link problem: ' + (h.get('error_description') || h.get('error')));
+  try {
+    const at = h.get('access_token');
+    const user = await sbFetch('/auth/v1/user', { headers: { Authorization: 'Bearer ' + at } }, false);
+    setAuth({ access_token: at, refresh_token: h.get('refresh_token'), expires_in: +h.get('expires_in') || 3600, expires_at: +h.get('expires_at') || 0, user });
+    if (h.get('type') === 'recovery') return newPasswordSheet();
+    toast('Email confirmed — signed in. Sign in with the same email and password in the Home Screen app too.');
+    sync();
+  } catch (e) { toast('Could not use that link: ' + e.message); }
+}
+function newPasswordSheet() {
+  const { L, close } = sheet(`<p class="sh-t">Choose a new password</p><p class="sh-s">For ${esc(AUTH.user.email)}. Afterwards, sign in with it on your other devices and in the Home Screen app.</p>
+    <label class="field"><span>New password</span><input type="password" autocomplete="new-password" placeholder="At least 8 characters" enterkeyhint="done"></label>
+    <div style="height:12px"></div><button class="btn-primary" type="button" data-go>Save password</button><p class="sh-s" data-msg style="margin:12px 4px 0;color:var(--danger)" hidden></p>`);
+  const pw = $('input', L), msg = $('[data-msg]', L); pw.focus();
+  const save = async () => {
+    if (pw.value.length < 8) { msg.textContent = 'Use at least 8 characters.'; msg.hidden = false; return; }
+    try { await sbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw.value }) }); close(); toast('Password saved — you’re signed in'); sync(); }
+    catch (e) { msg.textContent = e.message; msg.hidden = false; }
   };
-  $('[data-send]', L).addEventListener('click', send);
-  $('[data-verify]', L).addEventListener('click', verify);
-  $('[data-back]', L).addEventListener('click', () => { $('[data-step="2"]', L).hidden = true; $('[data-step="1"]', L).hidden = false; say(''); em.focus(); });
-  em.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
-  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); verify(); } });
+  $('[data-go]', L).addEventListener('click', save);
+  pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
 }
 function signOut() {
   actions('Sign out?', [
@@ -1615,6 +1662,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && dk
 
 renderTabbar();
 renderAll();
+authFromLink();
+window.addEventListener('hashchange', authFromLink);
 if (AUTH) sync();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTH) sync(); });
 window.addEventListener('online', () => { if (AUTH) sync(); });
