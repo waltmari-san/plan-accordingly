@@ -103,6 +103,16 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - **Only one scrolling `.main` is ever in the page** (the active tab); the other tab panes are kept detached in memory (`PANES`) with their scroll position saved. No `position: sticky`, no visualViewport listeners. This mirrors Muscle Maker and avoids iOS drawing its top "scrolled" blur under the status bar — keep it that way.
 - iPhone fitting (copied from Muscle Maker): `#app` is sized from the real window height; when the keyboard is open the app shrinks to the visible viewport (`html.kb`), so the toolbar sits right above the keyboard. Includes the iOS 26 Home Screen short-page workaround.
 
+### Cloud sync (Supabase) — personal data, owner-only
+- Project: `https://amhyckdvdenlnwudhwpg.supabase.co`, publishable key in `index.html` (`SB`). The publishable key is meant to be public; the database's row-level security is what protects the data. **Never put the secret / service_role key in the app.**
+- Schema + rules: `supabase-setup.sql` (run once in the SQL editor). One table `public.items (user_id, app, kind, id, data jsonb, deleted, updated_at)`; `app` is `'planner'` (Muscle Maker can use the same table with `'musclemaker'`). Only the signed-in owner can select/insert/update/delete their rows. `updated_at` is set by the server.
+- Sign-in: 6-digit email code (`/auth/v1/otp` → `/auth/v1/verify`), not a magic link — a link would open Safari, not the Home Screen app. Session in localStorage `pa.auth`, refreshed automatically. Signed out, the app works exactly as before (device only).
+- Supabase setting needed: Authentication → Email Templates → **Magic Link** and **Confirm signup** must contain `{{ .Token }}` so the email shows the code.
+- Sync (`sync()`), offline-first: localStorage stays the working copy. On open / back to foreground / ~1.5 s after a change: **pull** rows changed since the last cursor → **merge** → **push** local differences. Each item carries `u` (edit time): changed on one side → that side wins; changed on both → newer `u` wins. Deletions are pushed as `deleted: true` with their time (`trackDeletions()` stamps deletions, Undo and restores with the current time on every save). Folder open/closed state stays per device.
+- Sync bookkeeping in localStorage `pa.sync` (`base` = hash of what the server last had per item, `del`, `cursor`). Before the first sync on a device, a copy of local data is kept in `pa.v1.presync`. An untouched welcome state is replaced by the account's data instead of being merged in.
+- While you're typing, incoming changes are applied to the data but the screen re-renders only after you stop.
+- Not encrypted end-to-end (yet): the project owner can see rows in the Supabase dashboard. Possible later: passphrase-based AES-GCM on the device.
+
 ### Data (localStorage key `pa.v1`)
 ```js
 {
@@ -149,10 +159,11 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - ≥ 900px: notes become a split view (explorer left, note right); the week shows all seven days as columns or keeps the list with a wider editor.
 
 ### v2 — Common tab (shared projects)
+Decided: **Supabase** (free plan: 2 active projects, 0.5 GB database each; a free project pauses after a week without database activity — daily use keeps it awake). Personal sync is already in (see Cloud sync above); shared projects build on the same project and sign-in.
 Goal: each friend has their own instance; projects in **Common** are shared and synced, private week + notes stay private.
 
 Suggested approach:
-- Keep GitHub Pages for the front end; add a hosted backend with auth + realtime, e.g. **Supabase** (Postgres + row-level security + realtime) or **PocketBase** (single binary, self-host). Firebase works too.
+- Keep GitHub Pages for the front end; add a hosted backend with auth + realtime, **Supabase** (Postgres + row-level security + realtime).
 - Tables: `users`, `projects`, `project_members (project_id, user_id, role)`, `project_notes (id, project_id, folder, title, md, updated_at, updated_by)`.
 - Invite by link (project token → join). Row-level security: members only.
 - Sync: last-write-wins per note to start; upgrade to per-block merge (or a CRDT like Yjs) if simultaneous editing becomes common.

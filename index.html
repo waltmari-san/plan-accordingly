@@ -55,6 +55,7 @@ input,textarea{font-size:16px}
 .btn-ghost{border:1px solid var(--line2);width:100%;height:52px;border-radius:14px;background:none;font-size:16px;font-weight:600}
 .card{border-radius:16px;background:var(--surface);padding:16px}
 .field{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:var(--surface)}
+.field>span{font-size:11px;color:var(--muted)}
 .field input{border:0;outline:none;background:none;padding:0;font-size:17px;font-weight:600;width:100%;min-width:0}
 .search{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-radius:12px;background:var(--surface);color:var(--muted)}
 .search input{flex:1;min-width:0;border:0;outline:none;background:none;color:var(--text)}
@@ -252,7 +253,7 @@ const PANES = { week: document.getElementById('p-week'), notes: Object.assign(do
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -339,7 +340,22 @@ Folders and notes live in the explorer. Use ••• on a row to rename, move o
 
 > Everything is stored on this device. Export a backup from settings now and then.` };
   s.days[dkey(new Date())] = { u: now, md: '- [ ] Look around [[Welcome]]\n- [ ] Plan the rest of the week' };
+  s.seedHash = hsh(itemsOf(s)); // lets the first sync recognise an untouched welcome state
   return s;
+}
+/* Every day, note and folder as a flat map 'kind:id' -> plain data. This is what gets synced. */
+function itemsOf(st) {
+  const m = {};
+  for (const [k, d] of Object.entries(st.days)) m['day:' + k] = { md: d.md, u: d.u || 0 };
+  for (const n of Object.values(st.notes)) m['note:' + n.id] = { title: n.title, folder: n.folder || null, md: n.md, c: n.c || 0, u: n.u || 0 };
+  for (const f of Object.values(st.folders)) m['folder:' + f.id] = { name: f.name, parent: f.parent || null, u: f.u || 0 }; // open/closed stays per device
+  return m;
+}
+function hsh(o) {
+  if (o == null) return '-';
+  const t = JSON.stringify(o); let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + '.' + t.length.toString(36);
 }
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) return Object.assign(blank(), d); } catch (e) {}
@@ -347,9 +363,9 @@ function load() {
 }
 let S = load();
 let saveT = 0;
-function saveNow() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save — storage is full'); } }
+function saveNow() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save — storage is full'); } if (window.SYNC_READY) { trackDeletions(); syncSoon(); } }
 const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); if (window.SYNC_READY) sync(); } });
 window.addEventListener('pagehide', saveNow);
 saveNow();
 
@@ -719,6 +735,7 @@ function afterBlur() {
   if (a && a.isContentEditable) return;
   ACTIVE_ED = null; closePop();
   document.documentElement.classList.remove('editing');
+  if (window.SYNC_READY && PENDING_RENDER) setTimeout(refreshAfterSync, 50);
 }
 
 /* ---------- popover: slash menu + note picker ---------- */
@@ -1098,7 +1115,7 @@ function createNote(folder, title = '') {
   S.notes[n.id] = n; if (folder) openChain(folder); saveSoon(); return n;
 }
 function createFolder(parent, name) {
-  const f = { id: 'f' + uid(), name, parent: parent || null, open: true };
+  const f = { id: 'f' + uid(), name, parent: parent || null, open: true, u: Date.now() };
   S.folders[f.id] = f; if (parent) openChain(parent); saveSoon(); return f;
 }
 function renameLinks(from, to) {
@@ -1151,7 +1168,7 @@ function moveSheet(kind, id) {
   const items = [{ label: 'Top level', icon: 'folder', on: cur === null, fn: () => doMove(null) }];
   const walk = (pid, d) => { for (const f of kids(pid)) { if (bad.has(f.id)) continue; items.push({ label: f.name, icon: 'folder', pad: d, on: cur === f.id, fn: () => doMove(f.id) }); walk(f.id, d + 1); } };
   walk(null, 1);
-  function doMove(to) { if (kind === 'f') item.parent = to; else { item.folder = to; item.u = Date.now(); } if (to) openChain(to); saveSoon(); renderTree(); if (kind === 'n' && NAV.includes(id)) showNotePage(); }
+  function doMove(to) { if (kind === 'f') item.parent = to; else item.folder = to; item.u = Date.now(); if (to) openChain(to); saveSoon(); renderTree(); if (kind === 'n' && NAV.includes(id)) showNotePage(); }
   actions(`Move “${kind === 'f' ? item.name : ntitle(item)}” to…`, items);
 }
 function deleteNote(id) {
@@ -1182,7 +1199,7 @@ function moreSheet(kind, id) {
     actions(f.name, [
       { label: 'New note here', icon: 'doc', fn: () => { const n = createNote(id); renderTree(); openNote(n.id, true); } },
       { label: 'New folder here', icon: 'folder', fn: () => ask('New folder', '', 'Create', (name) => { createFolder(id, name); renderNotes(); }) },
-      { label: 'Rename', icon: 'pencil', fn: () => ask('Rename folder', f.name, 'Save', (name) => { f.name = name; saveSoon(); renderTree(); }) },
+      { label: 'Rename', icon: 'pencil', fn: () => ask('Rename folder', f.name, 'Save', (name) => { f.name = name; f.u = Date.now(); saveSoon(); renderTree(); }) },
       { label: 'Move to…', icon: 'move', fn: () => moveSheet('f', id) },
       { label: 'Delete folder', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${f.name}”?`, c ? `This also deletes the ${c} note${c > 1 ? 's' : ''} inside.` : 'The folder is empty.', 'Delete folder', () => deleteFolder(id)) }
     ]);
@@ -1366,16 +1383,210 @@ $('#importFile').addEventListener('change', (e) => {
     } }, { label: 'Cancel', fn: () => {} }], 'Your current days and notes on this device are replaced by the backup.');
   });
 });
+/* =========================================================
+   Cloud sync (Supabase) — personal data, owner-only
+   - Sign in with a 6-digit email code (works inside the Home Screen app).
+   - Table public.items, one row per day / note / folder, row-level security = only the owner.
+   - Offline first: localStorage stays the working copy. Pull, merge (newest edit wins), push.
+   ========================================================= */
+const SB = {
+  url: localStorage.getItem('pa.sburl') || 'https://amhyckdvdenlnwudhwpg.supabase.co', // pa.sburl: test override only
+  key: 'sb_publishable_xBUPZTQVoyLSjBqDMHJQkg_odP6LCop', // publishable key: safe in public code, the database's row rules protect the data
+  app: 'planner'
+};
+const AUTH_KEY = 'pa.auth', SYNC_KEY = 'pa.sync';
+const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+let AUTH = readJson(AUTH_KEY);
+let SY = readJson(SYNC_KEY) || { base: {}, del: {}, cursor: null, uid: null, last: 0, err: null };
+let PENDING_RENDER = false, syncing = null, syncAgain = false, syncT = 0, refreshing = null;
+const saveSY = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); } catch (e) {} };
+function setAuth(b) {
+  AUTH = b ? { access_token: b.access_token, refresh_token: b.refresh_token, expires_at: b.expires_at || Math.floor(Date.now() / 1000) + (b.expires_in || 3600), user: { id: b.user.id, email: b.user.email } } : null;
+  if (AUTH) localStorage.setItem(AUTH_KEY, JSON.stringify(AUTH)); else localStorage.removeItem(AUTH_KEY);
+}
+async function sbFetch(path, opt = {}, auth = true) {
+  const headers = Object.assign({ apikey: SB.key, 'Content-Type': 'application/json' }, opt.headers || {});
+  if (auth) { const t = await accessToken(); if (!t) throw Object.assign(new Error('Not signed in'), { status: 401 }); headers.Authorization = 'Bearer ' + t; }
+  let r;
+  try { r = await fetch(SB.url + path, Object.assign({}, opt, { headers })); }
+  catch (e) { throw Object.assign(new Error('Offline — will sync when you’re back online'), { offline: true }); }
+  const txt = await r.text(); let body = null; try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = txt; }
+  if (!r.ok) {
+    const msg = (body && (body.msg || body.message || body.error_description || body.error)) || ('HTTP ' + r.status);
+    const code = body && (body.code || body.error_code);
+    const missing = code === 'PGRST205' || code === '42P01' || /relation .* does not exist|Could not find the table/i.test(msg);
+    throw Object.assign(new Error(missing ? 'Setup missing: run supabase-setup.sql in your Supabase project' : msg), { status: r.status, code });
+  }
+  return body;
+}
+async function accessToken() {
+  if (!AUTH) return null;
+  if (Date.now() / 1000 < AUTH.expires_at - 60) return AUTH.access_token;
+  if (!refreshing) refreshing = (async () => {
+    try { setAuth(await sbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: AUTH.refresh_token }) }, false)); }
+    catch (e) { if (!e.offline && e.status && e.status < 500) { setAuth(null); toast('Signed out of sync — sign in again in settings'); } throw e; }
+    finally { refreshing = null; }
+  })();
+  await refreshing; return AUTH && AUTH.access_token;
+}
+function applyItem(k, data) {
+  const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1);
+  if (kind === 'day') { if (data) S.days[id] = { md: data.md || '', u: data.u || 0 }; else delete S.days[id]; }
+  else if (kind === 'note') { if (data) S.notes[id] = { id, title: data.title || '', folder: data.folder || null, md: data.md || '', c: data.c || 0, u: data.u || 0 }; else delete S.notes[id]; }
+  else if (kind === 'folder') { if (data) S.folders[id] = { id, name: data.name || 'Folder', parent: data.parent || null, u: data.u || 0, open: S.folders[id] ? S.folders[id].open : false }; else delete S.folders[id]; }
+}
+function syncSoon(ms = 1500) { if (!AUTH) return; clearTimeout(syncT); syncT = setTimeout(sync, ms); }
+function sync() {
+  if (!AUTH) return Promise.resolve();
+  if (syncing) { syncAgain = true; return syncing; }
+  clearTimeout(syncT);
+  syncing = (async () => {
+    try { await doSync(); SY.err = null; SY.last = Date.now(); }
+    catch (e) { SY.err = e.message; if (!e.offline) console.warn('sync failed', e); }
+    finally { saveSY(); syncing = null; if (syncAgain) { syncAgain = false; syncSoon(400); } }
+  })();
+  return syncing;
+}
+async function doSync() {
+  const uid = AUTH.user.id;
+  if (SY.uid !== uid) SY = { base: {}, del: {}, cursor: null, uid, last: 0, err: null }; // other account: start fresh
+  trackDeletions();
+  const first = !SY.cursor;
+  if (first) { try { localStorage.setItem(KEY + '.presync', JSON.stringify(S)); } catch (e) {} } // safety copy before the first merge
+
+  /* 1. pull everything that changed on the server since last time (5 s overlap against clock races) */
+  const since = SY.cursor ? new Date(Date.parse(SY.cursor) - 5000).toISOString() : null;
+  let rows = [];
+  for (let off = 0; ; off += 1000) {
+    const b = await sbFetch(`/rest/v1/items?select=kind,id,data,deleted,updated_at&app=eq.${SB.app}${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
+    rows = rows.concat(b); if (b.length < 1000) break;
+  }
+  /* 2. merge: an item changed only on one side takes that side; changed on both → the newer edit wins */
+  if (first && rows.some((r) => !r.deleted) && S.seedHash && S.seedHash === hsh(itemsOf(S))) { S.days = {}; S.notes = {}; S.folders = {}; } // untouched welcome content gives way to the account's data
+  let cur = itemsOf(S), changed = false, cursor = SY.cursor;
+  for (const r of rows) {
+    if (!cursor || r.updated_at > cursor) cursor = r.updated_at;
+    const k = r.kind + ':' + r.id, remote = r.deleted ? null : r.data, L = cur[k];
+    const rh = hsh(remote), lh = hsh(L);
+    if (rh === lh) { if (rh === '-') delete SY.base[k]; else SY.base[k] = rh; continue; }
+    const localChanged = lh !== (SY.base[k] || '-');
+    let take = !localChanged;
+    if (localChanged) {
+      const rt = (r.data && r.data.u) || Date.parse(r.updated_at) || 0;
+      const lt = L ? (L.u || 0) : (SY.del[k] || 0);
+      take = rt > lt;
+    }
+    if (take) { applyItem(k, remote); if (rh === '-') delete SY.base[k]; else SY.base[k] = rh; delete SY.del[k]; changed = true; }
+  }
+  SY.cursor = cursor;
+  LAST = snapItems(); // what sync applied is not a local change
+  if (changed) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} refreshAfterSync(); }
+
+  /* 3. push everything that differs from what the server last had */
+  cur = itemsOf(S); const now = Date.now(), out = [];
+  for (const k of new Set([...Object.keys(cur), ...Object.keys(SY.base)])) {
+    const L = cur[k]; if (hsh(L) === (SY.base[k] || '-')) continue;
+    const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1);
+    if (L) out.push({ user_id: uid, app: SB.app, kind, id, data: L, deleted: false });
+    else out.push({ user_id: uid, app: SB.app, kind, id, data: { u: SY.del[k] || (SY.del[k] = now) }, deleted: true });
+  }
+  for (let i = 0; i < out.length; i += 200) {
+    const chunk = out.slice(i, i + 200);
+    await sbFetch('/rest/v1/items?on_conflict=user_id,app,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(chunk) });
+    for (const r of chunk) { const k = r.kind + ':' + r.id; if (r.deleted) delete SY.base[k]; else SY.base[k] = hsh(r.data); delete SY.del[k]; }
+  }
+}
+/* show synced data; if you're typing right now, wait until you stop */
+function refreshAfterSync() {
+  if (isTyping()) { PENDING_RENDER = true; return; }
+  PENDING_RENDER = false;
+  NAV = NAV.filter((id) => S.notes[id]);
+  if (openDay && !$('.day[data-k="' + openDay + '"]', PANES.week)) openDay = null;
+  renderWeek(); renderNotes();
+  if (NAV.length) showNotePage(); else if ($('#notepage')) closeNotePage(true);
+}
+function signInSheet() {
+  const { L, close } = sheet(`<p class="sh-t">Sign in to sync</p>
+    <p class="sh-s">Your days and notes are saved to your own account, so every device shows the same thing. Only you can read them. We’ll email you a code — no password.</p>
+    <div data-step="1"><label class="field"><span>Email</span><input type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="you@example.com"></label>
+      <div style="height:12px"></div><button class="btn-primary" type="button" data-send>Send code</button></div>
+    <div data-step="2" hidden><label class="field"><span data-to></span><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" enterkeyhint="done" placeholder="Code from the email"></label>
+      <div style="height:12px"></div><button class="btn-primary" type="button" data-verify>Sign in</button><button class="btn" type="button" data-back style="width:100%;margin-top:6px;font-weight:500;justify-content:center">Use a different email</button></div>
+    <p class="sh-s" data-msg style="margin:12px 4px 0;color:var(--danger)" hidden></p>`);
+  const em = $('[data-step="1"] input', L), code = $('[data-step="2"] input', L), msg = $('[data-msg]', L);
+  const say = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
+  const busy = (b, on, label) => { b.disabled = on; b.style.opacity = on ? .6 : 1; if (label) b.textContent = label; };
+  em.value = (AUTH && AUTH.user.email) || localStorage.getItem('pa.lastEmail') || '';
+  em.focus();
+  const send = async () => {
+    const e = em.value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) return say('That doesn’t look like an email address.');
+    const b = $('[data-send]', L); busy(b, true, 'Sending…'); say('');
+    try {
+      await sbFetch('/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email: e, create_user: true }) }, false);
+      localStorage.setItem('pa.lastEmail', e);
+      $('[data-step="1"]', L).hidden = true; $('[data-step="2"]', L).hidden = false; $('[data-to]', L).textContent = 'Code sent to ' + e; code.focus();
+    } catch (err) { say(/rate|seconds|security purposes/i.test(err.message) ? 'Too many codes asked for — wait a minute and try again.' : err.message); }
+    busy(b, false, 'Send code');
+  };
+  const verify = async () => {
+    const c = code.value.replace(/\D/g, ''); if (c.length < 6) return say('Enter the code from the email.');
+    const b = $('[data-verify]', L); busy(b, true, 'Signing in…'); say('');
+    try {
+      setAuth(await sbFetch('/auth/v1/verify', { method: 'POST', body: JSON.stringify({ type: 'email', email: em.value.trim(), token: c }) }, false));
+      close(); toast('Signed in — syncing…');
+      await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced');
+    } catch (err) { say(/expired|invalid/i.test(err.message) ? 'That code is wrong or expired. Check the email or send a new one.' : err.message); busy(b, false, 'Sign in'); }
+  };
+  $('[data-send]', L).addEventListener('click', send);
+  $('[data-verify]', L).addEventListener('click', verify);
+  $('[data-back]', L).addEventListener('click', () => { $('[data-step="2"]', L).hidden = true; $('[data-step="1"]', L).hidden = false; say(''); em.focus(); });
+  em.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); verify(); } });
+}
+function signOut() {
+  actions('Sign out?', [
+    { label: 'Sign out, keep data on this device', icon: 'sync', fn: () => { const t = AUTH && AUTH.access_token; setAuth(null); if (t) fetch(SB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + t } }).catch(() => {}); toast('Signed out — your data stays on this device'); } },
+    { label: 'Cancel', fn: () => {} }
+  ], 'Syncing stops. Everything stays on this device and in your account.');
+}
+/* Called on every save. Gives sync a correct "when" for every local change:
+   - deletions are stamped with the time they happened (a later sync then knows the deletion is newer);
+   - anything that changed without a new edit time (Undo, restored backup) is stamped "now", so the latest action wins. */
+const itemRef = (k) => { const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1); return kind === 'day' ? S.days[id] : kind === 'note' ? S.notes[id] : S.folders[id]; };
+const snapItems = () => { const m = {}; for (const [k, v] of Object.entries(itemsOf(S))) m[k] = [hsh(v), v.u || 0]; return m; };
+let LAST = snapItems();
+function trackDeletions() {
+  const cur = itemsOf(S), now = Date.now(); let touched = false;
+  for (const k of Object.keys(LAST)) if (!(k in cur)) { SY.del[k] = now; touched = true; }
+  for (const [k, v] of Object.entries(cur)) {
+    const prev = LAST[k], it = itemRef(k);
+    if (!prev) {                                                    // appeared locally: new, or back via Undo / backup
+      if (SY.del[k]) { delete SY.del[k]; touched = true; }
+      if (it) it.u = now;
+    } else if (prev[0] !== hsh(v) && (v.u || 0) <= prev[1] && it) {  // changed, but its edit time didn't move
+      it.u = now;
+    }
+  }
+  LAST = snapItems();
+  if (touched) saveSY();
+}
+window.SYNC_READY = true;
+const syncLine = () => !AUTH ? null : SY.err ? `Sync problem: ${SY.err}` : `Synced as ${AUTH.user.email}${SY.last ? ' · ' + when(SY.last) : ''}`;
+
 function settings() {
   const nd = Object.keys(S.days).length, nn = Object.keys(S.notes).length;
+  const syncItems = AUTH
+    ? [{ label: 'Sync now', icon: 'sync', fn: () => { toast('Syncing…'); sync().then(() => toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced')); } }, { label: 'Sign out', icon: 'share', fn: signOut }]
+    : [{ label: 'Sign in to sync', icon: 'sync', fn: signInSheet }];
   actions('Settings', [
+    ...syncItems,
     { label: 'Editor guide', icon: 'doc', fn: guide },
     { label: 'Export backup', icon: 'down', fn: exportData },
     { label: 'Import backup', icon: 'up', fn: () => $('#importFile').click() },
-    { label: 'Erase all data', icon: 'trash', danger: true, fn: () => confirmSheet('Erase everything?', 'Deletes every day and note on this device. You can undo right after.', 'Erase all data', () => {
+    { label: 'Erase all data', icon: 'trash', danger: true, fn: () => confirmSheet('Erase everything?', AUTH ? 'Deletes every day and note on this device and in your account. You can undo right after.' : 'Deletes every day and note on this device. You can undo right after.', 'Erase all data', () => {
       const undo = snapshot(); S = blank(); saveNow(); openDay = null; closeNotePage(true); renderAll(); toast('Everything erased', undo);
     }) }
-  ], `${nd} day${nd === 1 ? '' : 's'} · ${nn} note${nn === 1 ? '' : 's'} stored on this device only. Export a backup now and then. · v${VERSION}`);
+  ], `${nd} day${nd === 1 ? '' : 's'} · ${nn} note${nn === 1 ? '' : 's'}. ${syncLine() || 'Stored on this device only — sign in to sync, or export a backup now and then.'} · v${VERSION}`);
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-gear]')) settings(); });
 
@@ -1404,6 +1615,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && dk
 
 renderTabbar();
 renderAll();
+if (AUTH) sync();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTH) sync(); });
+window.addEventListener('online', () => { if (AUTH) sync(); });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadSW = !!navigator.serviceWorker.controller;
