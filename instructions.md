@@ -27,7 +27,7 @@ Read it before changing anything, and update it when a decision changes.
 - Opening an empty day puts the cursor in it right away.
 - "Open to-dos to <next day>" moves every unchecked to-do to the next day (with Undo).
 - **Sticky note of the week** beside the title: one short motivational / nerdy line per ISO week (same note all week), taped on, slightly tilted, colour rotating through yellow, mint, peach, lilac and sky. Lines live in `NOTES` (53 of them: physics, maths, evolution, anthropology, palaeontology, LOTR, Dune, Avatar, GoT, some addressed to Mariboy); `weekNote(mon)` picks text, colour and tilt from year + week. Add lines freely — keep them under ~75 characters so they fit in 3–4 lines.
-- Small `‹ ›` next to the date range switch weeks, "Today" jumps back. The header shows the date range and ISO week number.
+- `‹ ›` under the title switch weeks, "Today" jumps back. The header shows the date range and ISO week number.
 - A progress bar under the header shows to-dos done for the visible week.
 
 ### Notes

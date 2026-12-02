@@ -73,9 +73,9 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 .snote{position:relative;flex:none;width:170px;padding:13px 13px 12px;border:0;border-radius:2px 2px 2px 2px;background:var(--nc);color:#1F1B10;font:inherit;font-size:12.5px;font-weight:600;line-height:1.38;letter-spacing:-.005em;text-align:left;transform:rotate(var(--rot,2.5deg));box-shadow:0 10px 22px rgba(0,0,0,.5),inset 0 -14px 18px -14px rgba(0,0,0,.18);margin:-4px 2px 0 0}
 .snote .sig{display:block;margin-top:6px;font-size:10px;font-weight:600;opacity:.5;letter-spacing:.04em;text-transform:uppercase}
 .snote.tape::before{content:'';position:absolute;top:-9px;left:50%;width:52px;height:18px;margin-left:-26px;background:rgba(235,240,250,.32);transform:rotate(-5deg);border-radius:1px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.wsub{display:flex;align-items:center;gap:6px}
-.wsub .sub{margin-right:auto}
-.mnav{width:28px;height:28px;border:0;border-radius:999px;background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.wsub{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hd .row2>.snote{margin-top:8px}
+.mnav{width:32px;height:32px;border:0;border-radius:999px;background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
 .mnav.today{width:auto;padding:0 10px;font-size:11px;font-weight:600;background:var(--accent-bg);color:var(--accent-soft);border:1px solid var(--accent-line)}
 .wprog{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
 .days{display:flex;flex-direction:column}
@@ -1013,9 +1013,9 @@ function renderWeek() {
           <div class="dfoot"><button class="mini" type="button" data-carry="${k}">${I('arrowR', 15, 2)} Open to-dos to ${nextName}</button><button class="mini acc" type="button" data-day="${k}">Fold ${I('chevD', 15, 2.2)}</button></div>
         </div></div></div></section>`;
   }
-  const miniNav = `<div class="wsub"><span class="sub">${sub}</span><button class="mnav" type="button" data-wk="-1" aria-label="Previous week">${I('chevL', 15, 2.2)}</button><button class="mnav" type="button" data-wk="1" aria-label="Next week">${I('chevR', 15, 2.2)}</button>${wkOff ? '<button class="mnav today" type="button" data-wk="0">Today</button>' : ''}</div>`;
+  const miniNav = `<div class="wsub"><button class="mnav" type="button" data-wk="-1" aria-label="Previous week">${I('chevL', 15, 2.2)}</button><button class="mnav" type="button" data-wk="1" aria-label="Next week">${I('chevR', 15, 2.2)}</button>${wkOff ? '<button class="mnav today" type="button" data-wk="0">Today</button>' : ''}</div>`;
   const header = `<header class="hd"><div class="between"><p class="title">${LOGO}<span>Plan <span class="acc">accordingly</span></span></p><button class="iconbtn gear" type="button" data-gear aria-label="Settings">${I('gear', 22)}</button></div>
-       <div class="stack" style="gap:2px">${miniNav}<div class="row2" style="align-items:flex-start"><h1 class="h1" style="margin-top:6px">${title}</h1>${note}</div></div></header>`;
+       <div class="row2" style="align-items:flex-start"><div class="stack" style="gap:4px;min-width:0"><span class="sub">${sub}</span><h1 class="h1">${title}</h1>${miniNav}</div>${note}</div></header>`;
   pane.innerHTML = header +
     `<div class="wprog"><div class="between" id="wprog">${progHtml(mon)}</div><div class="track"><span id="wbar" style="width:${tt ? td / tt * 100 : 0}%"></span></div></div>` +
     `<div class="days">${rows}</div>`;
