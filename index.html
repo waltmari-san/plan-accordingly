@@ -72,7 +72,7 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 .wprog{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
 .days{display:flex;flex-direction:column}
 .day{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:14px;border-bottom:1px solid var(--line)}
-.dl{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 0 12px;border:0;background:none;z-index:1}
+.dl{align-self:start;display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 0 12px;border:0;background:none;z-index:1}
 .wd{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .dn{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600;letter-spacing:-.02em;transition:background .2s}
 .day.today .wd{color:var(--accent)}
@@ -189,6 +189,16 @@ html.kb .pop{bottom:60px}
 .av{display:flex}.av span{width:24px;height:24px;border-radius:999px;border:2px solid var(--surface);margin-left:-7px;display:block}
 .av span:first-child{margin-left:0}
 
+/* editor guide */
+.gd h3{margin:20px 4px 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.gd h3:first-of-type{margin-top:4px}
+.gd .gl{border-radius:14px;background:var(--surface);overflow:hidden}
+.gd .gr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.gd .gr:last-child{border-bottom:0}
+.gd kbd{font-family:var(--mono);font-size:13.5px;color:var(--accent-soft);background:var(--accent-bg);border:1px solid var(--accent-line);border-radius:6px;padding:2px 6px;white-space:pre-wrap;word-break:break-word}
+.gd .tx{white-space:normal}
+.gd .gt{font-size:14px;color:var(--muted);line-height:1.5;margin:0 4px}
+.gd .ex{display:flex;align-items:center;gap:8px}
 /* sheets, toast */
 .layer{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end}
 .backdrop{position:absolute;inset:0;background:rgba(2,4,9,.72);opacity:0;transition:opacity .2s}
@@ -213,9 +223,7 @@ html.kb .toast,html.editing .toast{bottom:64px}
 </head>
 <body>
 <div id="app">
-  <main class="main" id="p-week"></main>
-  <main class="main" id="p-notes" hidden></main>
-  <main class="main" id="p-common" hidden></main>
+  <div class="main" id="p-week"></div>
   <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
   <div class="pop" id="pop" hidden></div>
   <div class="kbbar" id="kbbar"></div>
@@ -223,12 +231,16 @@ html.kb .toast,html.editing .toast{bottom:64px}
 <input type="file" id="importFile" accept="application/json,.json" style="display:none">
 <script>
 'use strict';
+/* Tab panes. Like Muscle Maker, the page only ever holds ONE scrolling .main (the active tab);
+   the other panes are kept in memory, detached, so their state survives a tab switch.
+   (Several scrollers in the page made iOS draw its top "scrolled" blur.) */
+const PANES = { week: document.getElementById('p-week'), notes: Object.assign(document.createElement('div'), { className: 'main', id: 'p-notes' }), common: Object.assign(document.createElement('div'), { className: 'main', id: 'p-common' }) };
 /* =========================================================
    Plan accordingly — week planner + notes (single file app)
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -706,6 +718,7 @@ function slashMenu(ed, b, q, clear) {
   const items = TYPES.filter(([t, n, , k]) => !q || n.toLowerCase().includes(q) || k.includes(q)).map(([t, label, gl]) => ({
     label, gl, fn: () => { if (clear) { b.x = ''; ed.rawSet(b); } ed.setType(b, t); }
   }));
+  if (clear && (!q || 'help guide cheat sheet ?'.includes(q))) items.push({ label: 'Editor guide', gl: '?', fn: () => { b.x = ''; ed.rawSet(b); ed.changed(); b.tx.blur(); guide(); } });
   showPop(clear ? 'Blocks' : 'Turn into', items);
 }
 function notePicker(ed, b, q) {
@@ -738,7 +751,7 @@ function notePicker(ed, b, q) {
 const BAR = [
   ['turn', '<span style="font-size:14px">Aa</span>', 'Turn into'], ['todo', I('box', 20), 'To-do'], ['ul', I('bullets', 20), 'Bullet list'], ['ol', '<span>1.</span>', 'Numbered list'],
   ['head', '<span>H</span>', 'Heading'], ['link', I('link', 19), 'Link to note'], ['out', I('outdent', 20), 'Outdent'], ['in', I('indent', 20), 'Indent'],
-  ['bold', '<b style="font-weight:800">B</b>', 'Bold'], ['ital', '<i style="font-family:Georgia,serif;font-size:17px">I</i>', 'Italic'], ['quote', '<span style="font-size:22px;line-height:1">“</span>', 'Quote'], ['code', '<span style="font-family:var(--mono);font-size:13px">{ }</span>', 'Code']
+  ['bold', '<b style="font-weight:800">B</b>', 'Bold'], ['ital', '<i style="font-family:Georgia,serif;font-size:17px">I</i>', 'Italic'], ['quote', '<span style="font-size:22px;line-height:1">“</span>', 'Quote'], ['code', '<span style="font-family:var(--mono);font-size:13px">{ }</span>', 'Code'], ['help', '<span style="font-size:16px">?</span>', 'Editor guide']
 ];
 function renderBar() {
   const bar = $('#kbbar');
@@ -759,6 +772,7 @@ function renderBar() {
       case 'in': if (!LIST.has(b.t)) ed.setType(b, 'ul'); else ed.indent(b, 1); break;
       case 'bold': ed.wrap('**'); break;
       case 'ital': ed.wrap('*'); break;
+      case 'help': closePop(); b.tx.blur(); guide(); break;
       case 'done': closePop(); b.tx.blur(); break;
     }
   });
@@ -808,7 +822,6 @@ window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', () => setTimeout(fit, 300));
 window.addEventListener('pageshow', fit);
 window.addEventListener('scroll', () => { if (window.scrollY) fit(); }, { passive: true });
-if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
 document.addEventListener('focusout', () => setTimeout(fit, 120));
 document.addEventListener('focusin', () => { setTimeout(fit, 80); setTimeout(fit, 400); });
 
@@ -895,7 +908,7 @@ function progHtml(mon) {
   return `<span class="sec">To-dos this week</span><span class="num muted" style="font-size:13px">${tt ? `${td} / ${tt}` : 'none yet'}</span>`;
 }
 function renderWeek() {
-  const pane = $('#p-week'), mon = addDays(monday(new Date()), wkOff * 7), sun = addDays(mon, 6), today = dkey(new Date());
+  const pane = PANES.week, mon = addDays(monday(new Date()), wkOff * 7), sun = addDays(mon, 6), today = dkey(new Date());
   const title = wkOff === 0 ? 'This week' : wkOff === 1 ? 'Next week' : wkOff === -1 ? 'Last week' : 'Week ' + isoWeek(mon);
   const range = mon.getMonth() === sun.getMonth() ? `${mon.getDate()}–${sun.getDate()} ${MON[sun.getMonth()]}` : `${mon.getDate()} ${MON[mon.getMonth()]} – ${sun.getDate()} ${MON[sun.getMonth()]}`;
   const sub = `${range}${sun.getFullYear() !== new Date().getFullYear() ? ' ' + sun.getFullYear() : ''} · W${isoWeek(mon)}`;
@@ -921,7 +934,7 @@ function renderWeek() {
 }
 function updWeekProgress() {
   const mon = addDays(monday(new Date()), wkOff * 7), { td, tt } = weekStats(mon);
-  const p = $('#wprog'), b = $('#wbar'); if (p) p.innerHTML = progHtml(mon); if (b) b.style.width = (tt ? td / tt * 100 : 0) + '%';
+  const p = $('#wprog', PANES.week), b = $('#wbar', PANES.week); if (p) p.innerHTML = progHtml(mon); if (b) b.style.width = (tt ? td / tt * 100 : 0) + '%';
 }
 function mountDay(sec, k) {
   const host = document.createElement('div'); host.className = 'ed-host';
@@ -933,7 +946,7 @@ function mountDay(sec, k) {
   return dayEd;
 }
 function toggleDay(k) {
-  const pane = $('#p-week');
+  const pane = PANES.week;
   if (openDay === k) return closeDay();
   if (openDay) closeDay();
   const sec = $(`.day[data-k="${k}"]`, pane); if (!sec) return;
@@ -944,7 +957,7 @@ function toggleDay(k) {
 }
 function closeDay() {
   const k = openDay; if (!k) return;
-  const sec = $(`.day[data-k="${k}"]`);
+  const sec = $(`.day[data-k="${k}"]`, PANES.week);
   if (ACTIVE_ED === dayEd && document.activeElement) document.activeElement.blur();
   openDay = null; dayEd = null;
   if (!sec) return;
@@ -964,11 +977,11 @@ function carry(k) {
   renderWeek();
   toast(`Moved ${open.length} to-do${open.length > 1 ? 's' : ''} to ${WDL[wdi(addDays(d, 1))]}`, undo);
 }
-$('#p-week').addEventListener('click', (e) => {
+PANES.week.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('.ed')) return;
   const w = t.closest('[data-wk]');
-  if (w) { const v = +w.dataset.wk; closeDay(); wkOff = v === 0 ? 0 : wkOff + v; renderWeek(); $('#p-week').scrollTop = 0; return; }
+  if (w) { const v = +w.dataset.wk; closeDay(); wkOff = v === 0 ? 0 : wkOff + v; renderWeek(); PANES.week.scrollTop = 0; return; }
   const c = t.closest('[data-carry]'); if (c) return carry(c.dataset.carry);
   const d = t.closest('[data-day]'); if (d) return toggleDay(d.dataset.day);
 });
@@ -1006,11 +1019,11 @@ function renameLinks(from, to) {
   saveSoon();
 }
 function renderNotes() {
-  const pane = $('#p-notes');
+  const pane = PANES.notes;
   const nn = Object.keys(S.notes).length, nf = Object.keys(S.folders).length;
   pane.innerHTML = head('Notes', `${nn} note${nn === 1 ? '' : 's'} · ${nf} folder${nf === 1 ? '' : 's'}`, `<button class="plus" type="button" data-new aria-label="New">${I('plus', 22, 2)}</button>`) +
     `<label class="search">${I('search', 18)}<input type="search" id="nq" placeholder="Search notes" autocomplete="off" enterkeyhint="search"></label><div class="tree" id="tree"></div>`;
-  const q = $('#nq'); q.value = nq;
+  const q = $('#nq', pane); q.value = nq;
   q.addEventListener('input', () => { nq = q.value; renderTree(); });
   renderTree();
 }
@@ -1026,8 +1039,8 @@ function treeRows(pid, d) {
   return h;
 }
 function renderTree() {
-  const el = $('#tree'); if (!el) return;
-  const nn = Object.keys(S.notes).length, nf = Object.keys(S.folders).length, sub = $('#p-notes .sub');
+  const el = $('#tree', PANES.notes); if (!el) return;
+  const nn = Object.keys(S.notes).length, nf = Object.keys(S.folders).length, sub = $('.sub', PANES.notes);
   if (sub) sub.textContent = `${nn} note${nn === 1 ? '' : 's'} · ${nf} folder${nf === 1 ? '' : 's'}`;
   const q = nq.trim().toLowerCase();
   if (q) {
@@ -1097,7 +1110,7 @@ function copyNote(id) {
   const n = S.notes[id], txt = (n.title.trim() ? '# ' + n.title.trim() + '\n\n' : '') + n.md;
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied as Markdown'), () => toast('Copy not available here'));
 }
-$('#p-notes').addEventListener('click', (e) => {
+PANES.notes.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-new]')) return newSheet(null);
   const f = t.closest('[data-f]'); if (f) { const x = S.folders[f.dataset.f]; x.open = !x.open; saveSoon(); renderTree(); return; }
@@ -1170,12 +1183,73 @@ function renderCommon() {
     ['sync', 'Synced through a server', 'Your private week and notes stay yours; only shared projects sync.']
   ];
   const ghost = [['Summer trip', '3 people · 12 notes', ['#5B9BFF', '#34D3B0', '#F2A541']], ['Flat move', '2 people · 5 notes', ['#B79CFF', '#5B9BFF']]];
-  $('#p-common').innerHTML = head('Common', 'Shared with friends') +
+  PANES.common.innerHTML = head('Common', 'Shared with friends') +
     `<div class="card"><span class="badge">Coming in v2</span><p class="lead">A shared space for projects with friends.</p><p class="p">This tab stays empty for now. In v2 your friends get their own instance of the app, and the projects you share appear here for everyone.</p></div>
     <p class="sec" style="margin:26px 0 2px">Planned</p>
     ${plans.map(([ic, t, d]) => `<div class="plan"><span class="ic">${I(ic, 18)}</span><div><b>${t}</b><p class="p">${d}</p></div></div>`).join('')}
     <p class="sec" style="margin:26px 0 0">Preview</p>
     <div class="ghost" aria-hidden="true">${ghost.map(([t, s, cs]) => `<div class="card"><span class="ic" style="color:var(--amber)">${I('folder', 20)}</span><div class="stack" style="gap:2px;flex:1"><b style="font-weight:600">${t}</b><span class="muted" style="font-size:12px">${s}</span></div><span class="av">${cs.map((c) => `<span style="background:${c}"></span>`).join('')}</span></div>`).join('')}</div>`;
+}
+
+/* =========================================================
+   Editor guide (cheat sheet) — from the toolbar "?", "/help", or settings
+   ========================================================= */
+function guide() {
+  const row = (k, ex) => `<div class="gr"><span><kbd>${esc(k)}</kbd></span><span class="ex tx">${ex}</span></div>`;
+  const ck = `<span class="blk b-todo" style="padding:0;min-height:0"><span class="mk"><span class="ck">${I('check', 14, 2.6)}</span></span></span>`;
+  const { L, close } = sheet(`<div class="gd"><p class="sh-t">Editor guide</p>
+    <p class="gt" style="margin-bottom:14px">Works the same in day notes and in notes. Type these at the start of an empty line — the line changes as soon as you type the space.</p>
+    <h3>Blocks</h3><div class="gl">
+      ${row('/', 'Block menu — pick any type below')}
+      ${row('# ', '<b style="font-size:20px;font-weight:700">Heading 1</b>')}
+      ${row('## ', '<b style="font-size:17px;font-weight:650">Heading 2</b>')}
+      ${row('### ', '<b style="font-size:15px;font-weight:600">Heading 3</b>')}
+      ${row('[] ', ck + 'To-do')}
+      ${row('- ', '<i class="bul" style="width:6px;height:6px;border-radius:9px;background:var(--accent);display:inline-block"></i> Bullet list')}
+      ${row('1. ', '<span class="muted">1.</span> Numbered list')}
+      ${row('> ', '<span style="border-left:3px solid var(--accent-line);padding-left:10px">Quote</span>')}
+      ${row('```', '<code style="font-family:var(--mono);background:var(--bg);padding:2px 6px;border-radius:5px">Code block</code>')}
+      ${row('---', '<span style="flex:1;border-top:1px solid var(--line2)"></span> Divider')}
+    </div>
+    <h3>Inside a line</h3><div class="gl">
+      ${row('**bold**', '<b>bold</b>')}
+      ${row('*italic*', '<i>italic</i>')}
+      ${row('~~strike~~', '<s>strike</s>')}
+      ${row('`code`', '<code>code</code>')}
+      ${row('[text](url)', '<a class="ext">text</a>')}
+      ${row('https://…', 'Links by itself')}
+    </div>
+    <h3>Links to notes</h3><div class="gl">
+      ${row('[[', 'Pick a note, or create one')}
+      ${row('[[Title]]', '<a class="nl">Title</a>')}
+      ${row('[[New]]', '<a class="nl miss">New</a> doesn’t exist yet — tap to create')}
+    </div>
+    <p class="gt" style="margin-top:8px">Days link to notes, notes can link to other notes. Renaming a note updates every link to it.</p>
+    <h3>Editing</h3><div class="gl">
+      ${row('Enter', 'New line; in a list, the next item')}
+      ${row('Enter on empty item', 'Outdents, then ends the list')}
+      ${row('Delete at start', 'Turns a list/heading into text, then joins with the line above')}
+      ${row('Tap a checkbox', 'Done / not done')}
+      ${row('Tab · Shift-Tab', 'Indent · outdent list items')}
+      ${row('Paste', 'Markdown is split into blocks')}
+    </div>
+    <h3>Keyboard toolbar</h3><div class="gl">
+      ${row('Aa', 'Turn the line into another type')}
+      ${row('☐  •  1.  H  “  { }', 'To-do, bullets, numbers, heading (tap again: H1→H2→H3→text), quote, code')}
+      ${row('Link', 'Insert a note link')}
+      ${row('⇤ ⇥', 'Outdent / indent')}
+      ${row('B  I', 'Bold / italic (wraps the selection)')}
+      ${row('?', 'This guide')}
+      ${row('⌄', 'Done — closes the keyboard')}
+    </div>
+    <h3>Days</h3><div class="gl">
+      ${row('Tap a day', 'Rolls it out; tap the date to fold')}
+      ${row('Folded row', 'First two lines + to-dos done and note links')}
+      ${row('Open to-dos to …', 'Moves unchecked to-dos to the next day')}
+    </div>
+    <div style="height:14px"></div><button class="btn-primary" type="button" data-x>Got it</button></div>`);
+  L.querySelector('[data-x]').addEventListener('click', close);
+  L.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
 }
 
 /* =========================================================
@@ -1205,6 +1279,7 @@ $('#importFile').addEventListener('change', (e) => {
 function settings() {
   const nd = Object.keys(S.days).length, nn = Object.keys(S.notes).length;
   actions('Settings', [
+    { label: 'Editor guide', icon: 'doc', fn: guide },
     { label: 'Export backup', icon: 'down', fn: exportData },
     { label: 'Import backup', icon: 'up', fn: () => $('#importFile').click() },
     { label: 'Erase all data', icon: 'trash', danger: true, fn: () => confirmSheet('Erase everything?', 'Deletes every day and note on this device. You can undo right after.', 'Erase all data', () => {
@@ -1223,9 +1298,11 @@ function renderTabbar() {
   $('#tabbar').innerHTML = TABS.map(([k, l, ic]) => `<button type="button" data-tab="${k}" class="${TAB === k ? 'on' : ''}">${I(ic, 22)}${l}</button>`).join('');
 }
 function setTab(t) {
-  if (t === TAB) { $('#p-' + t).scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  TAB = t; closePop();
-  for (const [k] of TABS) $('#p-' + k).hidden = k !== t;
+  if (t === TAB) { PANES[t].scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const TAB_PREV = TAB; TAB = t; closePop();
+  PANES[TAB_PREV]._st = PANES[TAB_PREV].scrollTop;
+  PANES[TAB_PREV].replaceWith(PANES[t]);
+  PANES[t].scrollTop = PANES[t]._st || 0;
   renderTabbar();
   if (t === 'notes') renderTree();
 }

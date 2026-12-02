@@ -57,6 +57,7 @@ Block-based, Notion-style. Every line is a block. The block you're in shows its 
 - Tab / Shift-Tab (or the toolbar) indents/outdents list items.
 - Keyboard toolbar (above the iOS keyboard): Turn into, To-do, Bullets, Numbered, Heading (cycles H1→H2→H3→text), Link to note, Outdent, Indent, Bold, Italic, Quote, Code, Done.
 - Pasting multi-line text is split into blocks (markdown is understood).
+- **Editor guide** (cheat sheet of everything above) opens from the `?` on the keyboard toolbar, by typing `/help`, or from settings.
 
 ### Links
 - `[[Title]]` links to the note with that title (case-insensitive). Tap → opens the note.
@@ -97,6 +98,7 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - **One file app**: `index.html` holds HTML, CSS and vanilla JS. No build step, no dependencies. Push and it's live.
 - `manifest.webmanifest`, `icon.svg`, `icon-180/192/512.png` → Home Screen app.
 - `sw.js` → offline cache. The page is network-first (new versions show up on next open); icons/manifest cache-first. Bump `CACHE` in `sw.js` when the file list changes.
+- **Only one scrolling `.main` is ever in the page** (the active tab); the other tab panes are kept detached in memory (`PANES`) with their scroll position saved. No `position: sticky`, no visualViewport listeners. This mirrors Muscle Maker and avoids iOS drawing its top "scrolled" blur under the status bar — keep it that way.
 - iPhone fitting (copied from Muscle Maker): `#app` is sized from the real window height; when the keyboard is open the app shrinks to the visible viewport (`html.kb`), so the toolbar sits right above the keyboard. Includes the iOS 26 Home Screen short-page workaround.
 
 ### Data (localStorage key `pa.v1`)

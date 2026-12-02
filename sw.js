@@ -1,7 +1,7 @@
 // Plan accordingly offline cache.
 // The page itself (index.html) is fetched from the network first, so a new version shows up on the next open;
 // the cached copy is only used when offline. Icons and the manifest are served from cache and refreshed in the background.
-const CACHE = 'pa-v1';
+const CACHE = 'pa-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
