@@ -69,6 +69,14 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 
 /* ---------- week ---------- */
 .wtop{display:flex;align-items:center;gap:8px}
+/* weekly sticky note */
+.snote{position:relative;flex:none;width:170px;padding:13px 13px 12px;border:0;border-radius:2px 2px 2px 2px;background:var(--nc);color:#1F1B10;font:inherit;font-size:12.5px;font-weight:600;line-height:1.38;letter-spacing:-.005em;text-align:left;transform:rotate(var(--rot,2.5deg));box-shadow:0 10px 22px rgba(0,0,0,.5),inset 0 -14px 18px -14px rgba(0,0,0,.18);margin:-4px 2px 0 0}
+.snote .sig{display:block;margin-top:6px;font-size:10px;font-weight:600;opacity:.5;letter-spacing:.04em;text-transform:uppercase}
+.snote.tape::before{content:'';position:absolute;top:-9px;left:50%;width:52px;height:18px;margin-left:-26px;background:rgba(235,240,250,.32);transform:rotate(-5deg);border-radius:1px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.wsub{display:flex;align-items:center;gap:6px}
+.wsub .sub{margin-right:auto}
+.mnav{width:28px;height:28px;border:0;border-radius:999px;background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.mnav.today{width:auto;padding:0 10px;font-size:11px;font-weight:600;background:var(--accent-bg);color:var(--accent-soft);border:1px solid var(--accent-line)}
 .wprog{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
 .days{display:flex;flex-direction:column}
 .day{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:14px;border-bottom:1px solid var(--line)}
@@ -924,13 +932,75 @@ function progHtml(mon) {
   const { td, tt } = weekStats(mon);
   return `<span class="sec">To-dos this week</span><span class="num muted" style="font-size:13px">${tt ? `${td} / ${tt}` : 'none yet'}</span>`;
 }
+/* ---------- weekly sticky note: one per ISO week, same note all week ---------- */
+const NOTES = [
+  'Winter is coming, Mariboy. But you have a coat.',
+  'One does not simply walk into Monday. Take it one step at a time.',
+  'The spice must flow. So must the to-dos.',
+  'Fear is the mind-killer. Procrastination is its little cousin.',
+  'Uncle Iroh would start with tea. Then conquer the week.',
+  'Flameo, Mariboy! This week is yours.',
+  'Second breakfast counts as planning.',
+  'Even small hobbits change the course of history. Start with one to-do.',
+  'Entropy always increases. Your desk is just obeying the 2nd law.',
+  'Your motivation is in a superposition. Observe it — collapse it into action.',
+  'd(progress)/dt > 0. That’s all that matters.',
+  'Be a photon: zero rest mass, always moving.',
+  'Schrödinger’s to-do list: done and not done until you check.',
+  'Noether says every symmetry has a conserved quantity. Conserve your energy.',
+  'Nature takes the path of stationary action. So can you — just keep moving.',
+  'You are 13.8 billion years in the making. Act like it.',
+  'Your atoms were forged in dying stars. Monday can’t hurt you.',
+  'Heisenberg was uncertain. You don’t have to be.',
+  'Δx·Δp ≥ ħ/2 — but your plans can still be sharp.',
+  'e^{iπ} + 1 = 0. Sometimes things just work out beautifully.',
+  'Proof by induction: you did it last week, so you’ll do it this week.',
+  'Rest isn’t a bug. It’s a boundary condition.',
+  'Feynman drew the diagram first. Plan, then calculate.',
+  'Pick the right basis and every problem gets simpler.',
+  'Every eigenvector knows its direction. Find yours.',
+  'Maxwell unified electricity and magnetism. Unify work and rest.',
+  'Momentum is conserved. Keep yours.',
+  'Even black holes radiate. You’re glowing on bad days too.',
+  'Your coffee obeys Newton’s law of cooling. Drink it while it’s hot.',
+  'Renormalize your expectations. Infinity was never the goal.',
+  'Small perturbations, big results. First-order progress is still progress.',
+  'Tiktaalik crawled out of the water with fewer plans than you.',
+  'Four billion years of evolution led to you opening a planner. Respect.',
+  'Tardigrades survive outer space. You can survive Thursday.',
+  'Dinosaurs had 165 million years and no planner. Look how that ended.',
+  'Be like the birds: the dinosaurs that made it.',
+  'Sharks are older than trees. Slow and steady, Mariboy.',
+  'Ammonites lasted 340 million years. Pace yourself.',
+  'Lucy walked upright 3.2 million years ago. Stand tall this week.',
+  'Fire was humanity’s first big upgrade. Find your spark.',
+  'Homo sapiens: 300,000 years of figuring things out. You’ve got this one.',
+  'Early humans made stone tools one flake at a time. Keep chipping away.',
+  'Mitochondria power the cell. Coffee powers the week.',
+  'The Avatar mastered four elements. You only need four to-dos.',
+  'Zuko found his honor eventually. Your to-dos will get done too.',
+  'Sokka’s boomerang always comes back. So will your motivation.',
+  'Be like water: patient, and it still carves canyons.',
+  'Walk without rhythm, avoid the worm. Walk with purpose, finish the week.',
+  'The Kwisatz Haderach saw the future. You have a planner. Close enough.',
+  'You shall not pass… on your goals.',
+  'Sam carried Frodo up the mountain. Let a friend help you this week.',
+  'The Shire will still be there. Go have your adventure.',
+  'Gravity is spacetime telling mass where to go. Let this week tell you less.'
+];
+const NOTE_COLORS = ['#FCE38A', '#A8EBD8', '#FFC9A8', '#D6C8FF', '#B9D7FF'];
+function weekNote(mon) {
+  const w = isoWeek(mon), y = addDays(mon, 3).getFullYear(), i = (y * 53 + w) * 7919;
+  return { text: NOTES[i % NOTES.length], color: NOTE_COLORS[(y * 53 + w) % NOTE_COLORS.length], rot: [2.5, -2, 3, -1.5, 1.8][(y + w) % 5] };
+}
 function renderWeek() {
   const pane = PANES.week, mon = addDays(monday(new Date()), wkOff * 7), sun = addDays(mon, 6), today = dkey(new Date());
   const title = wkOff === 0 ? 'This week' : wkOff === 1 ? 'Next week' : wkOff === -1 ? 'Last week' : 'Week ' + isoWeek(mon);
   const range = mon.getMonth() === sun.getMonth() ? `${mon.getDate()}–${sun.getDate()} ${MON[sun.getMonth()]}` : `${mon.getDate()} ${MON[mon.getMonth()]} – ${sun.getDate()} ${MON[sun.getMonth()]}`;
   const sub = `${range}${sun.getFullYear() !== new Date().getFullYear() ? ' ' + sun.getFullYear() : ''} · W${isoWeek(mon)}`;
-  const nav = `<div class="wtop">${wkOff ? '<button class="pill acc" type="button" data-wk="0">Today</button>' : ''}<button class="iconbtn rd" type="button" data-wk="-1" aria-label="Previous week">${I('chevL', 18, 2)}</button><button class="iconbtn rd" type="button" data-wk="1" aria-label="Next week">${I('chevR', 18, 2)}</button></div>`;
   const { td, tt } = weekStats(mon);
+  const wn = weekNote(mon);
+  const note = `<div class="snote tape" style="--nc:${wn.color};--rot:${wn.rot}deg" role="note" aria-label="Note of the week">${esc(wn.text)}</div>`;
   let rows = '';
   for (let i = 0; i < 7; i++) {
     const d = addDays(mon, i), k = dkey(d);
@@ -943,7 +1013,10 @@ function renderWeek() {
           <div class="dfoot"><button class="mini" type="button" data-carry="${k}">${I('arrowR', 15, 2)} Open to-dos to ${nextName}</button><button class="mini acc" type="button" data-day="${k}">Fold ${I('chevD', 15, 2.2)}</button></div>
         </div></div></div></section>`;
   }
-  pane.innerHTML = head(title, sub, nav) +
+  const miniNav = `<div class="wsub"><span class="sub">${sub}</span><button class="mnav" type="button" data-wk="-1" aria-label="Previous week">${I('chevL', 15, 2.2)}</button><button class="mnav" type="button" data-wk="1" aria-label="Next week">${I('chevR', 15, 2.2)}</button>${wkOff ? '<button class="mnav today" type="button" data-wk="0">Today</button>' : ''}</div>`;
+  const header = `<header class="hd"><div class="between"><p class="title">${LOGO}<span>Plan <span class="acc">accordingly</span></span></p><button class="iconbtn gear" type="button" data-gear aria-label="Settings">${I('gear', 22)}</button></div>
+       <div class="stack" style="gap:2px">${miniNav}<div class="row2" style="align-items:flex-start"><h1 class="h1" style="margin-top:6px">${title}</h1>${note}</div></div></header>`;
+  pane.innerHTML = header +
     `<div class="wprog"><div class="between" id="wprog">${progHtml(mon)}</div><div class="track"><span id="wbar" style="width:${tt ? td / tt * 100 : 0}%"></span></div></div>` +
     `<div class="days">${rows}</div>`;
   dayEd = null;
