@@ -1,0 +1,163 @@
+# Plan accordingly — instructions
+
+A week-based planner + Notion-style markdown notes, built as an iPhone Home Screen web app.
+Hosted on GitHub Pages from `waltmari-san/plan-accordingly` (branch `main`, root folder).
+
+This file is the source of truth for what the app is, how it is built, and where it is going.
+Read it before changing anything, and update it when a decision changes.
+
+---
+
+## 1. Product
+
+### Tabs
+| Tab | Status | What it does |
+|---|---|---|
+| **This week** (default) | v1 | Seven days listed vertically, Mon–Sun. Each day is a mini note. |
+| **Notes** | v1 | A repository of markdown notes in folders, browsed through an explorer. |
+| **Common** | v2 placeholder | Shared projects with friends. Shows the plan only for now. |
+
+### This week
+- Each row = one day. The date column sits on the left (weekday + day number; today has a filled blue circle, past days are dimmed).
+- **Folded row** shows a preview: the **first two non-empty lines** of the day (to-dos show their checkbox, list items their bullet/number), plus a meta line with **to-dos done / total** and the **number of note links**. Empty days say "Nothing planned".
+  - Why first lines and not a generated summary: it's predictable, instant, works offline, and you control it — whatever you write first is what you see. (An AI summary could come later.)
+- **Tap a row** → it rolls out (animated) into a full editor for that day. Only one day is open at a time. The date stays pinned at the top-left while you scroll a long day.
+- **Tap the date again** (or "Fold") → it folds back.
+- Opening an empty day puts the cursor in it right away.
+- "Open to-dos to <next day>" moves every unchecked to-do to the next day (with Undo).
+- `‹ ›` switch weeks, "Today" jumps back. The header shows the date range and ISO week number.
+- A progress bar under the header shows to-dos done for the visible week.
+
+### Notes
+- Explorer on the left edge, same rhythm as the days list: folders (amber icon, chevron, note count) and notes (blue icon, last edit + first line).
+- Folders are nested to any depth; tap a folder to open/close it (state is remembered).
+- `+` in the header → New note / New folder (top level).
+- `•••` on a row → folder: new note here, new folder here, rename, move, delete (with its contents). Note: rename, move, copy as Markdown, delete.
+- Search field filters by title and content and shows a snippet.
+- A note opens as a full page sliding in from the right: folder path, big title, editor. Back returns to wherever you came from (the week, the notes list, or the previous note).
+
+### Editor (shared by day notes and notes)
+Block-based, Notion-style. Every line is a block. The block you're in shows its raw inline markdown; all other blocks are rendered.
+
+| You type | You get |
+|---|---|
+| `# ` / `## ` / `### ` | Heading 1 / 2 / 3 |
+| `- ` or `* ` | Bullet list |
+| `1. ` | Numbered list |
+| `[] ` or `- [ ] ` | To-do |
+| `> ` | Quote |
+| ```` ``` ```` | Code block |
+| `---` | Divider |
+| `/` on an empty line | Block menu (Text, Headings, To-do, Lists, Quote, Code, Divider, Link to note) |
+| `[[` | Note picker → inserts `[[Note title]]` (or creates the note) |
+| `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, `[text](url)`, bare URLs | inline formatting |
+
+- Enter continues a list; Enter on an empty list item outdents, then turns it into text.
+- Backspace at the start of a list/heading/quote turns it into text; at the start of text it merges with the line above.
+- Tab / Shift-Tab (or the toolbar) indents/outdents list items.
+- Keyboard toolbar (above the iOS keyboard): Turn into, To-do, Bullets, Numbered, Heading (cycles H1→H2→H3→text), Link to note, Outdent, Indent, Bold, Italic, Quote, Code, Done.
+- Pasting multi-line text is split into blocks (markdown is understood).
+
+### Links
+- `[[Title]]` links to the note with that title (case-insensitive). Tap → opens the note.
+- A dashed link means the note doesn't exist yet; tapping it creates it at the top level.
+- Renaming a note rewrites every `[[Old title]]` in all days and notes.
+- **Direction:** day notes link to notes. Notes never link to days (there is no day picker). Notes may link to other notes.
+
+---
+
+## 2. Design system (same as Muscle Maker, midnight + blue)
+
+Dark only. Inter (400/500/600/700) from Google Fonts, system font fallback. Numbers use tabular figures.
+
+| Token | Value | Use |
+|---|---|---|
+| `--bg` | `#090C13` | app background, status bar, manifest |
+| `--sheet` | `#0F1420` | bottom sheets |
+| `--surface` | `#141A27` | cards, fields, chips, icon tiles |
+| `--line` / `--line2` | `#1E2636` / `#2A3347` | dividers / borders |
+| `--text` / `--muted` / `--faint` | `#EEF2F8` / `#8B95A8` / `#4A556B` | text levels |
+| `--accent` | `#5B9BFF` | primary (today, buttons, links, checkbox) |
+| `--accent-bg` / `--accent-line` / `--accent-soft` | `#14223D` / `#2B4A80` / `#9CC2FF` | soft accent surfaces, note-link chips |
+| `--teal` | `#34D3B0` | secondary (logo dots, "all done", Common icons) |
+| `--amber` | `#F2A541` | folders |
+| `--danger` | `#FF7A7A` | destructive actions |
+
+Type scale: brand line 15/700 · page title 32/700 (−0.02em) · section label 12/600 uppercase +0.06em · body 15–16 · meta 12–13.
+Shapes: radius 999 for pills/round buttons, 16 cards, 14 primary buttons and lists, 12 fields, 9–10 icon tiles.
+Layout: 20px side padding, header = brand line + (sub label, H1, right-side control), bottom tab bar with blurred background, bottom sheets with grab handle, toast with Undo above the tab bar.
+Icons: 24px grid, 1.8 stroke, round caps/joins, inline SVG.
+Logo: seven-row "week" mark — teal dots, blue/white lines (see `icon.svg`).
+Text inputs are ≥16px so iOS doesn't zoom.
+
+---
+
+## 3. Architecture
+
+- **One file app**: `index.html` holds HTML, CSS and vanilla JS. No build step, no dependencies. Push and it's live.
+- `manifest.webmanifest`, `icon.svg`, `icon-180/192/512.png` → Home Screen app.
+- `sw.js` → offline cache. The page is network-first (new versions show up on next open); icons/manifest cache-first. Bump `CACHE` in `sw.js` when the file list changes.
+- iPhone fitting (copied from Muscle Maker): `#app` is sized from the real window height; when the keyboard is open the app shrinks to the visible viewport (`html.kb`), so the toolbar sits right above the keyboard. Includes the iOS 26 Home Screen short-page workaround.
+
+### Data (localStorage key `pa.v1`)
+```js
+{
+  v: 1,
+  days:    { 'YYYY-MM-DD': { md: '…markdown…', u: updatedMs } },   // only non-empty days are stored
+  notes:   { [id]: { id, title, folder: folderId|null, md, c: createdMs, u: updatedMs } },
+  folders: { [id]: { id, name, parent: folderId|null, open: bool } }
+}
+```
+- Content is stored as **plain markdown**, so it stays portable (export → any markdown tool).
+- Saves are debounced (250 ms) and flushed when the app goes to the background.
+- Settings (slider icon, top right): export backup (.json, uses the iOS share sheet), import backup (replace, with Undo), erase all (with Undo).
+- Storage is per device and per browser context. Safari and the Home Screen app do **not** share data on iOS — use one of them, and export backups.
+
+### Code map (inside `index.html`)
+1. helpers, dates, icons, logo
+2. state + storage (`load`, `seed`, `saveSoon`)
+3. markdown ⇄ blocks (`parseMd`, `toMd`, `inl` — inline renderer that records raw offsets so a tap lands the caret in the right spot)
+4. `Editor` class (block editor) + slash menu / note picker popover + keyboard toolbar
+5. window fitting
+6. sheets / toast / undo snapshots
+7. tabs: `renderWeek`, `renderNotes` (+ `renderTree`, note page stack `NAV`), `renderCommon`
+8. settings, tab bar, boot, service worker
+
+### Conventions
+- Keep it one file and dependency-free unless there's a strong reason.
+- Every destructive action has a confirm or an Undo toast (`snapshot()`).
+- Any new feature must work one-handed on a 390px-wide phone first.
+- When the data shape changes, bump to `pa.v2` and write a migration from v1 in `load()`.
+
+---
+
+## 4. Roadmap
+
+### v1.x (small)
+- Swipe left/right on the week to change weeks
+- Month overview / jump to date
+- Backlinks panel on a note ("mentioned on Tue 2 Dec") — read-only, keeps the one-way linking rule
+- Drag to reorder blocks and to move notes between folders
+- Pin / favourite notes, recent notes
+- Light theme (optional)
+
+### Desktop layout
+- ≥ 900px: notes become a split view (explorer left, note right); the week shows all seven days as columns or keeps the list with a wider editor.
+
+### v2 — Common tab (shared projects)
+Goal: each friend has their own instance; projects in **Common** are shared and synced, private week + notes stay private.
+
+Suggested approach:
+- Keep GitHub Pages for the front end; add a hosted backend with auth + realtime, e.g. **Supabase** (Postgres + row-level security + realtime) or **PocketBase** (single binary, self-host). Firebase works too.
+- Tables: `users`, `projects`, `project_members (project_id, user_id, role)`, `project_notes (id, project_id, folder, title, md, updated_at, updated_by)`.
+- Invite by link (project token → join). Row-level security: members only.
+- Sync: last-write-wins per note to start; upgrade to per-block merge (or a CRDT like Yjs) if simultaneous editing becomes common.
+- Links: `[[Project/Note]]` from day notes into shared notes; to-dos with `@name` show up in that person's week.
+- Private data can optionally sync too (same backend, owner-only rows) to fix the "Safari vs Home Screen" split and enable desktop.
+
+---
+
+## 5. Install on iPhone
+1. Open the GitHub Pages URL in Safari.
+2. Share → **Add to Home Screen**.
+3. Open it from the Home Screen icon (data lives in that app from then on).
