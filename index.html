@@ -212,6 +212,26 @@ html.kb .pop{bottom:60px}
 .gd .tx{white-space:normal}
 .gd .gt{font-size:14px;color:var(--muted);line-height:1.5;margin:0 4px}
 .gd .ex{display:flex;align-items:center;gap:8px}
+/* common: avatars, project cards, member row */
+.avs{display:flex;flex:none;align-items:center}
+.avs .avt{margin-left:-8px;box-shadow:0 0 0 2px var(--surface)}
+.avs .avt:first-child{margin-left:0}
+.avt{width:var(--s,26px);height:var(--s,26px);border-radius:999px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:calc(var(--s,26px) * .42);font-weight:700;color:#061026;background:var(--c,#5B9BFF);overflow:hidden;border:0;padding:0}
+.avt img{width:100%;height:100%;object-fit:cover;display:block}
+.avt.more{background:var(--line2);color:var(--text);font-size:11px}
+.pcard{width:100%;border:0;border-radius:16px;background:var(--surface);display:flex;align-items:center;gap:12px;padding:14px;text-align:left;color:var(--text);margin-bottom:8px}
+.pcard .pt{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;color:#061026;flex:none}
+.pcard .pn{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pcard .pn b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .pn small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meBtn{border:0;background:none;padding:0;display:flex;flex:none}
+.mrow{display:flex;gap:14px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.mrow::-webkit-scrollbar{display:none}
+.mrow .m{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--muted);flex:none;width:58px}
+.mrow .m>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
+.avpick{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 14px;color:var(--accent);font-size:14px;font-weight:600}
+.rowbtns2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}
+.btn-soft{height:46px;border:0;border-radius:12px;background:var(--surface);color:var(--text);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
 /* sheets, toast */
 .layer{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end}
 .backdrop{position:absolute;inset:0;background:rgba(2,4,9,.72);opacity:0;transition:opacity .2s}
@@ -253,7 +273,7 @@ const PANES = { week: document.getElementById('p-week'), notes: Object.assign(do
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -436,7 +456,7 @@ function inl(s, base = 0) {
     if (m[1] != null) out += `<code><span data-r="${base + i + 1}">${esc(m[1])}</span></code>`;
     else if (m[2] != null) out += `<b>${inl(m[2], base + i + 2)}</b>`;
     else if (m[3] != null) out += `<s>${inl(m[3], base + i + 2)}</s>`;
-    else if (m[4] != null) { const t = m[4].trim(); out += `<a class="nl${noteByTitle(t) ? '' : ' miss'}" data-note="${esc(t)}"><span data-r="${base + i + 2}">${esc(m[4])}</span></a>`; }
+    else if (m[4] != null) { const t = m[4].trim(), f = findLink(t); out += `<a class="nl${f && !f.missing ? '' : ' miss'}" data-note="${esc(t)}"><span data-r="${base + i + 2}">${esc(m[4])}</span></a>`; }
     else if (m[5] != null) out += `<a class="ext" href="${esc(safeUrl(m[6]))}" target="_blank" rel="noopener">${inl(m[5], base + i + 1)}</a>`;
     else if (m[7] != null) out += `<i>${inl(m[7], base + i + 1)}</i>`;
     else if (m[8] != null) out += `<i>${inl(m[8], base + i + 1)}</i>`;
@@ -736,6 +756,7 @@ function afterBlur() {
   ACTIVE_ED = null; closePop();
   document.documentElement.classList.remove('editing');
   if (window.SYNC_READY && PENDING_RENDER) setTimeout(refreshAfterSync, 50);
+  if (window.SYNC_READY && C_PENDING) setTimeout(refreshCommon, 60);
 }
 
 /* ---------- popover: slash menu + note picker ---------- */
@@ -765,8 +786,9 @@ function slashMenu(ed, b, q, clear) {
 }
 function notePicker(ed, b, q) {
   const ql = q.trim().toLowerCase();
-  const all = Object.values(S.notes).filter((n) => n.title.trim());
-  let hits = all.filter((n) => !ql || n.title.toLowerCase().includes(ql))
+  const all = Object.values(S.notes).filter((n) => n.title.trim()).map((n) => ({ title: n.title.trim(), ins: n.title.trim(), sub: folderPath(n.folder).join(' / '), u: n.u, gl: I('doc', 16) }))
+    .concat(Object.values(C.notes).filter((n) => n.title.trim() && C.projects[n.pid]).map((n) => ({ title: C.projects[n.pid].name + ' / ' + n.title.trim(), ins: C.projects[n.pid].name + '/' + n.title.trim(), sub: 'shared', u: n.u, gl: I('common', 16) })));
+  const hits = all.filter((n) => !ql || n.title.toLowerCase().includes(ql) || n.ins.toLowerCase().includes(ql))
     .sort((a, c) => (a.title.toLowerCase().startsWith(ql) ? 0 : 1) - (c.title.toLowerCase().startsWith(ql) ? 0 : 1) || c.u - a.u).slice(0, 8);
   const insert = (title) => {
     const s = selInfo(b.tx), before = b.x.slice(0, s.start), m = before.match(/\[\[([^\[\]]*)$/);
@@ -775,8 +797,8 @@ function notePicker(ed, b, q) {
     b.x = b.x.slice(0, start) + '[[' + title + ']]' + rest;
     ed.rawSet(b); setSel(b.tx, start + title.length + 4); ed.changed();
   };
-  const items = hits.map((n) => ({ label: n.title, gl: I('doc', 16), sub: folderPath(n.folder).join(' / '), fn: () => insert(n.title) }));
-  if (q.trim() && !all.some((n) => n.title.trim().toLowerCase() === ql)) {
+  const items = hits.map((n) => ({ label: n.title, gl: n.gl, sub: n.sub, fn: () => insert(n.ins) }));
+  if (q.trim() && !all.some((n) => n.ins.toLowerCase() === ql)) {
     items.push({ label: `Create “${q.trim()}”`, gl: I('plus', 16), sub: 'new note', fn: () => { createNote(null, q.trim()); insert(q.trim()); renderTree(); } });
   }
   if (!items.length) items.push({ label: 'No notes yet — type a name', gl: I('doc', 16), fn: () => {} });
@@ -902,7 +924,7 @@ function toast(msg, undo) {
   if (undo) t.querySelector('button').addEventListener('click', () => { t.remove(); undo(); });
   clearTimeout(toastT); toastT = setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 250); }, 4500);
 }
-const snapshot = () => { const snap = JSON.stringify(S); return () => { S = JSON.parse(snap); saveNow(); NAV = NAV.filter((id) => S.notes[id]); renderAll(); if (NAV.length) showNotePage(); else closeNotePage(true); }; };
+const snapshot = () => { const snap = JSON.stringify(S); return () => { S = JSON.parse(snap); saveNow(); NAV = NAV.filter((id) => getNote(id)); renderAll(); if (NAV.length) showNotePage(); else closeNotePage(true); }; };
 
 /* =========================================================
    Header shared by all tabs
@@ -1214,7 +1236,7 @@ function moreSheet(kind, id) {
   }
 }
 function copyNote(id) {
-  const n = S.notes[id], txt = (n.title.trim() ? '# ' + n.title.trim() + '\n\n' : '') + n.md;
+  const n = getNote(id), txt = (n.title.trim() ? '# ' + n.title.trim() + '\n\n' : '') + n.md;
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied as Markdown'), () => toast('Copy not available here'));
 }
 PANES.notes.addEventListener('click', (e) => {
@@ -1229,33 +1251,51 @@ PANES.notes.addEventListener('click', (e) => {
 let NAV = [], noteEd = null;
 function openNote(id, focusTitle) { closePop(); NAV.push(id); showNotePage(focusTitle); }
 function openNoteLink(title) {
-  let n = noteByTitle(title);
-  if (!n) { n = createNote(null, title.trim()); toast(`Created “${n.title}”`); renderTree(); }
+  const f = findLink(title);
+  if (f && !f.missing) return openNote(f.id);
+  if (f && f.missing) { const n = newShared(f.p.id, f.title); toast(`Created “${f.title}” in ${f.p.name}`); return openNote('s:' + sharedKey(n)); }
+  const n = createNote(null, title.trim()); toast(`Created “${n.title}”`); renderTree();
   openNote(n.id);
 }
+const isShared = (id) => typeof id === 'string' && id.startsWith('s:');
+const getNote = (id) => isShared(id) ? C.notes[id.slice(2)] : S.notes[id];
+/* a note was edited: stamp it and save it where it lives */
+function noteTouched(id) {
+  const n = getNote(id); if (!n) return;
+  n.u = Date.now();
+  if (isShared(id)) { n.by = AUTH && AUTH.user.id; saveC(); commonSyncSoon(); } else saveSoon();
+}
 function showNotePage(focusTitle) {
-  const id = NAV[NAV.length - 1], n = S.notes[id];
+  const id = NAV[NAV.length - 1], n = getNote(id), shared = isShared(id), proj = shared && n ? C.projects[n.pid] : null;
   if (!n) { NAV.pop(); return NAV.length ? showNotePage() : closeNotePage(); }
   let pg = $('#notepage');
   const fresh = !pg;
   if (fresh) { pg = frag('<div class="page" id="notepage"></div>'); $('#app').appendChild(pg); }
-  const prev = NAV.length > 1 ? ntitle(S.notes[NAV[NAV.length - 2]] || { title: 'Back' }) : TAB === 'week' ? 'This week' : TAB === 'common' ? 'Common' : 'Notes';
-  const path = folderPath(n.folder);
+  const prev = NAV.length > 1 ? ntitle(getNote(NAV[NAV.length - 2]) || { title: 'Back' }) : $('#projpage') && PROJ && C.projects[PROJ] ? C.projects[PROJ].name : TAB === 'week' ? 'This week' : TAB === 'common' ? 'Common' : 'Notes';
+  const path = shared ? null : folderPath(n.folder);
+  const by = shared && n.by ? personOf(n.by) : null;
   pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-back>${I('chevL', 20, 2.2)}<span>${esc(prev)}</span></button><button class="iconbtn" type="button" data-nmore aria-label="Note options">${I('more', 22)}</button></div>
-    <div class="scroll"><div class="crumb">${I('folder', 13)}${path.length ? path.map(esc).join(' <i>/</i> ') : 'Top level'}</div>
+    <div class="scroll"><div class="crumb">${shared ? I('common', 13) + ' ' + esc(proj ? proj.name : 'Shared') + ' <i>·</i> shared' : I('folder', 13) + (path.length ? path.map(esc).join(' <i>/</i> ') : 'Top level')}</div>
     <textarea class="ntitle" rows="1" placeholder="Untitled" enterkeyhint="next"></textarea>
-    <div class="nmeta">Edited ${esc(when(n.u))}</div><div class="ed-host"></div></div>`;
+    <div class="nmeta">Edited ${esc(when(n.u))}${by ? ' by @' + esc(by.username) : ''}</div><div class="ed-host"></div></div>`;
   const ta = $('.ntitle', pg); ta.value = n.title;
   let orig = n.title.trim();
   const size = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
   size();
-  ta.addEventListener('input', () => { n.title = ta.value.replace(/\n/g, ' '); n.u = Date.now(); size(); saveSoon(); });
+  ta.addEventListener('input', () => { n.title = ta.value.replace(/\n/g, ' '); noteTouched(id); size(); });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); noteEd.focusStart(); } });
-  ta.addEventListener('blur', () => { const now = n.title.trim(); if (orig && now && orig !== now) { renameLinks(orig, now); renderWeek(); } orig = now || orig; renderTree(); });
-  noteEd = new Editor($('.ed-host', pg), { md: n.md, ph: 'Start writing…', onChange: (md) => { n.md = md; n.u = Date.now(); saveSoon(); } });
+  ta.addEventListener('blur', () => {
+    const now = n.title.trim(), pre = proj ? proj.name + '/' : '';
+    if (orig && now && orig !== now) { renameLinks(pre + orig, pre + now); renderWeek(); }
+    orig = now || orig; renderTree(); renderProjectPage();
+  });
+  noteEd = new Editor($('.ed-host', pg), { md: n.md, ph: 'Start writing…', onChange: (md) => { n.md = md; noteTouched(id); } });
   pg.onclick = (e) => {
     if (e.target.closest('[data-back]')) return goBack();
-    if (e.target.closest('[data-nmore]')) return actions(ntitle(n), [
+    if (e.target.closest('[data-nmore]')) return actions(ntitle(n), shared ? [
+      { label: 'Copy as Markdown', icon: 'copy', fn: () => copyNote(id) },
+      { label: 'Delete for everyone', icon: 'trash', danger: true, fn: () => deleteShared(id) }
+    ] : [
       { label: 'Move to…', icon: 'move', fn: () => moveSheet('n', id) },
       { label: 'Copy as Markdown', icon: 'copy', fn: () => copyNote(id) },
       { label: 'Delete note', icon: 'trash', danger: true, fn: () => deleteNote(id) }
@@ -1274,28 +1314,8 @@ function closeNotePage(instant) {
   NAV = []; noteEd = null; closePop();
   const pg = $('#notepage'); if (!pg) return;
   pg.id = ''; pg.classList.remove('in'); setTimeout(() => pg.remove(), instant ? 0 : 320);
-  renderTree(); if (dayEd) dayEd.repaintAll();
+  renderTree(); renderProjectPage(); if (dayEd) dayEd.repaintAll();
   if (!openDay) renderWeek();
-}
-
-/* =========================================================
-   COMMON (v2 placeholder)
-   ========================================================= */
-function renderCommon() {
-  const plans = [
-    ['folder', 'Shared projects', 'A project is a folder of notes that everyone you invite can open and edit.'],
-    ['share', 'Invite by link', 'Friends run their own Plan accordingly and join a project with a link.'],
-    ['at', 'To-dos for people', 'Mention a friend on a to-do and it shows up in their week.'],
-    ['link', 'Link from your week', 'Link your days to shared notes, just like your own notes.'],
-    ['sync', 'Synced through a server', 'Your private week and notes stay yours; only shared projects sync.']
-  ];
-  const ghost = [['Summer trip', '3 people · 12 notes', ['#5B9BFF', '#34D3B0', '#F2A541']], ['Flat move', '2 people · 5 notes', ['#B79CFF', '#5B9BFF']]];
-  PANES.common.innerHTML = head('Common', 'Shared with friends') +
-    `<div class="card"><span class="badge">Coming in v2</span><p class="lead">A shared space for projects with friends.</p><p class="p">This tab stays empty for now. In v2 your friends get their own instance of the app, and the projects you share appear here for everyone.</p></div>
-    <p class="sec" style="margin:26px 0 2px">Planned</p>
-    ${plans.map(([ic, t, d]) => `<div class="plan"><span class="ic">${I(ic, 18)}</span><div><b>${t}</b><p class="p">${d}</p></div></div>`).join('')}
-    <p class="sec" style="margin:26px 0 0">Preview</p>
-    <div class="ghost" aria-hidden="true">${ghost.map(([t, s, cs]) => `<div class="card"><span class="ic" style="color:var(--amber)">${I('folder', 20)}</span><div class="stack" style="gap:2px;flex:1"><b style="font-weight:600">${t}</b><span class="muted" style="font-size:12px">${s}</span></div><span class="av">${cs.map((c) => `<span style="background:${c}"></span>`).join('')}</span></div>`).join('')}</div>`;
 }
 
 /* =========================================================
@@ -1414,8 +1434,9 @@ async function sbFetch(path, opt = {}, auth = true) {
   if (!r.ok) {
     const msg = (body && (body.msg || body.message || body.error_description || body.error)) || ('HTTP ' + r.status);
     const code = body && (body.code || body.error_code);
-    const missing = code === 'PGRST205' || code === '42P01' || /relation .* does not exist|Could not find the table/i.test(msg);
-    throw Object.assign(new Error(missing ? 'Setup missing: run supabase-setup.sql in your Supabase project' : msg), { status: r.status, code });
+    const missing = code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || /relation .* does not exist|Could not find the (table|function)/i.test(msg);
+    const file = /profiles|project|rpc\//.test(path) ? 'supabase-common.sql' : 'supabase-setup.sql';
+    throw Object.assign(new Error(missing ? `Setup missing: run ${file} in your Supabase project` : msg), { status: r.status, code });
   }
   return body;
 }
@@ -1500,7 +1521,7 @@ async function doSync() {
 function refreshAfterSync() {
   if (isTyping()) { PENDING_RENDER = true; return; }
   PENDING_RENDER = false;
-  NAV = NAV.filter((id) => S.notes[id]);
+  NAV = NAV.filter((id) => getNote(id));
   if (openDay && !$('.day[data-k="' + openDay + '"]', PANES.week)) openDay = null;
   renderWeek(); renderNotes();
   if (NAV.length) showNotePage(); else if ($('#notepage')) closeNotePage(true);
@@ -1543,12 +1564,12 @@ function signInSheet(mode = 'in') {
     try {
       if (mode === 'in') {
         setAuth(await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: e, password: p }) }, false));
-        close(); toast('Signed in — syncing…'); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced');
+        close(); toast('Signed in — syncing…'); onSignedIn(); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced');
         return;
       }
       if (mode === 'up') {
         const b = await sbFetch('/auth/v1/signup?redirect_to=' + encodeURIComponent(SITE), { method: 'POST', body: JSON.stringify({ email: e, password: p }) }, false);
-        if (b && b.access_token) { setAuth(b); close(); toast('Account created — syncing…'); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced'); return; }
+        if (b && b.access_token) { setAuth(b); close(); toast('Account created — syncing…'); onSignedIn(); await sync(); toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced'); return; }
         show('in'); pw.value = p; say('Almost done: open the email from Supabase and tap the confirm link. Then come back and tap Sign in.', true);
       } else {
         await sbFetch('/auth/v1/recover?redirect_to=' + encodeURIComponent(SITE), { method: 'POST', body: JSON.stringify({ email: e }) }, false);
@@ -1565,6 +1586,7 @@ function signInSheet(mode = 'in') {
 /* Links from Supabase emails come back here with #access_token=…&type=signup|recovery (or #error=…). */
 async function authFromLink() {
   const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('join')) { history.replaceState(null, '', location.pathname + location.search); return joinCode(h.get('join')); }
   if (!h.get('access_token') && !h.get('error')) return;
   history.replaceState(null, '', location.pathname + location.search);
   if (h.get('error')) return toast(/expired/i.test(h.get('error_description') || h.get('error_code') || '') ? 'That link has expired — ask for a new one in settings.' : 'Link problem: ' + (h.get('error_description') || h.get('error')));
@@ -1574,7 +1596,7 @@ async function authFromLink() {
     setAuth({ access_token: at, refresh_token: h.get('refresh_token'), expires_in: +h.get('expires_in') || 3600, expires_at: +h.get('expires_at') || 0, user });
     if (h.get('type') === 'recovery') return newPasswordSheet();
     toast('Email confirmed — signed in. Sign in with the same email and password in the Home Screen app too.');
-    sync();
+    sync(); onSignedIn();
   } catch (e) { toast('Could not use that link: ' + e.message); }
 }
 function newPasswordSheet() {
@@ -1592,7 +1614,7 @@ function newPasswordSheet() {
 }
 function signOut() {
   actions('Sign out?', [
-    { label: 'Sign out, keep data on this device', icon: 'sync', fn: () => { const t = AUTH && AUTH.access_token; setAuth(null); if (t) fetch(SB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + t } }).catch(() => {}); toast('Signed out — your data stays on this device'); } },
+    { label: 'Sign out, keep data on this device', icon: 'sync', fn: () => { const t = AUTH && AUTH.access_token; setAuth(null); C = blankC(); saveC(); closeProject(); NAV = NAV.filter((x) => !isShared(x)); if (!NAV.length) closeNotePage(true); renderCommon(); if (t) fetch(SB.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + t } }).catch(() => {}); toast('Signed out — your data stays on this device'); } },
     { label: 'Cancel', fn: () => {} }
   ], 'Syncing stops. Everything stays on this device and in your account.');
 }
@@ -1638,6 +1660,319 @@ function settings() {
 document.addEventListener('click', (e) => { if (e.target.closest('[data-gear]')) settings(); });
 
 /* =========================================================
+   COMMON — shared projects with friends
+   Supabase tables: profiles, projects, project_members, project_items (supabase-common.sql).
+   Projects are visible only to members; you join with an invite link (#join=CODE).
+   Shared notes sync like personal ones: pull per project, merge (newer edit wins), push.
+   ========================================================= */
+const COMMON_KEY = 'pa.common';
+const blankC = (uid = null) => ({ uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, cur: {}, last: 0, err: null });
+let C = Object.assign(blankC(), readJson(COMMON_KEY) || {});
+let PROJ = null, C_PENDING = false, PROFILE_ASKED = false, cSyncing = null, cAgain = false, cT = 0, C_CHANGED = [];
+const saveC = () => { try { localStorage.setItem(COMMON_KEY, JSON.stringify(C)); } catch (e) {} };
+const AV_COLORS = ['#5B9BFF', '#34D3B0', '#F2A541', '#B79CFF', '#FF9FB2', '#7FD1FF'];
+const colorOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return AV_COLORS[Math.abs(h) % AV_COLORS.length]; };
+const personOf = (uid) => (AUTH && uid === AUTH.user.id && C.profile) ? C.profile : C.people[uid];
+function avatar(uid, size = 26) {
+  const p = personOf(uid), name = (p && p.username) || '?';
+  return `<span class="avt" style="--s:${size}px;--c:${colorOf(uid)}" title="${esc(name)}">${p && p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : esc(name[0].toUpperCase())}</span>`;
+}
+function avatars(uids, max = 4, size = 26) {
+  return `<span class="avs">${uids.slice(0, max).map((u) => avatar(u, size)).join('')}${uids.length > max ? `<span class="avt more" style="--s:${size}px">+${uids.length - max}</span>` : ''}</span>`;
+}
+const sharedKey = (n) => n.pid + '/' + n.id;
+const projNotes = (pid) => Object.values(C.notes).filter((n) => n.pid === pid);
+const sharedData = (n) => ({ title: n.title || '', md: n.md || '', c: n.c || 0, u: n.u || 0, by: n.by || null });
+const firstLine = (md) => plain((md || '').split('\n').find((l) => l.trim()) || '').replace(/^[#>\-*\s\[\]x]+/, '').slice(0, 80);
+const lastEdit = (p) => Math.max(Date.parse(p.updated_at) || 0, ...projNotes(p.id).map((n) => n.u || 0));
+
+/* [[Title]] → personal note; [[Project/Title]] → shared note in that project */
+function findLink(t) {
+  t = String(t).trim();
+  const own = noteByTitle(t); if (own) return { id: own.id };
+  const i = t.indexOf('/'); if (i <= 0) return null;
+  const pn = t.slice(0, i).trim().toLowerCase(), nt = t.slice(i + 1).trim(), ntl = nt.toLowerCase();
+  const p = Object.values(C.projects).find((x) => x.name.trim().toLowerCase() === pn); if (!p) return null;
+  let best = null;
+  for (const n of Object.values(C.notes)) if (n.pid === p.id && n.title.trim().toLowerCase() === ntl && (!best || n.u > best.u)) best = n;
+  return best ? { id: 's:' + sharedKey(best) } : { missing: true, p, title: nt };
+}
+function newShared(pid, title = '') {
+  const now = Date.now(), n = { id: 'n' + uid(), pid, title, md: '', c: now, u: now, by: AUTH && AUTH.user.id };
+  C.notes[sharedKey(n)] = n; saveC(); commonSyncSoon(); renderProjectPage(); return n;
+}
+function deleteShared(id) {
+  const k = id.slice(2), n = C.notes[k]; if (!n) return;
+  delete C.notes[k]; C.del[k] = Date.now(); saveC(); commonSyncSoon();
+  NAV = NAV.filter((x) => x !== id);
+  if (NAV.length) showNotePage(); else closeNotePage(true);
+  renderProjectPage(); renderCommon();
+  toast(`Deleted “${ntitle(n)}” for everyone`, () => { n.u = Date.now(); n.by = AUTH && AUTH.user.id; C.notes[k] = n; delete C.del[k]; saveC(); commonSyncSoon(); renderProjectPage(); renderCommon(); });
+}
+
+/* ---------- sync ---------- */
+function commonSyncSoon(ms = 1200) { if (!AUTH) return; clearTimeout(cT); cT = setTimeout(commonSync, ms); }
+function commonSync() {
+  if (!AUTH) return Promise.resolve();
+  if (cSyncing) { cAgain = true; return cSyncing; }
+  clearTimeout(cT);
+  cSyncing = (async () => {
+    try { await doCommonSync(); C.err = null; C.last = Date.now(); }
+    catch (e) { C.err = e.message; if (!e.offline) console.warn('common sync failed', e); }
+    finally { saveC(); cSyncing = null; if (cAgain) { cAgain = false; commonSyncSoon(400); } refreshCommon(); }
+  })();
+  return cSyncing;
+}
+async function doCommonSync() {
+  const me = AUTH.user.id;
+  if (C.uid !== me) C = blankC(me);
+  const [mine, projects, members] = await Promise.all([
+    sbFetch(`/rest/v1/profiles?select=id,username,avatar&id=eq.${me}`),
+    sbFetch('/rest/v1/projects?select=id,name,owner,invite_code,updated_at'),
+    sbFetch('/rest/v1/project_members?select=project_id,user_id,joined_at&order=joined_at.asc')
+  ]);
+  C.profile = mine[0] || null; C.loaded = true;
+  C.projects = Object.fromEntries(projects.map((p) => [p.id, p]));
+  C.members = {}; for (const m of members) (C.members[m.project_id] = C.members[m.project_id] || []).push(m.user_id);
+  const others = [...new Set(members.map((m) => m.user_id))].filter((x) => x !== me);
+  C.people = {};
+  if (others.length) for (const p of await sbFetch(`/rest/v1/profiles?select=id,username,avatar&id=in.(${others.join(',')})`)) C.people[p.id] = p;
+  // forget projects you're no longer part of
+  for (const [k, n] of Object.entries(C.notes)) if (!C.projects[n.pid]) delete C.notes[k];
+  for (const k of Object.keys(C.base)) if (!C.projects[k.split('/')[0]]) delete C.base[k];
+  for (const k of Object.keys(C.del)) if (!C.projects[k.split('/')[0]]) delete C.del[k];
+  for (const pid of Object.keys(C.cur)) if (!C.projects[pid]) delete C.cur[pid];
+  /* pull + merge, per project (a newly joined project starts from the beginning) */
+  const changed = [];
+  for (const pid of Object.keys(C.projects)) {
+    const since = C.cur[pid] ? new Date(Date.parse(C.cur[pid]) - 5000).toISOString() : null;
+    let rows = [];
+    for (let off = 0; ; off += 1000) {
+      const b = await sbFetch(`/rest/v1/project_items?select=kind,id,data,deleted,updated_at&project_id=eq.${pid}&kind=eq.note${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
+      rows = rows.concat(b); if (b.length < 1000) break;
+    }
+    for (const r of rows) {
+      if (!C.cur[pid] || r.updated_at > C.cur[pid]) C.cur[pid] = r.updated_at;
+      const k = pid + '/' + r.id, remote = r.deleted ? null : sharedData(r.data || {}), L = C.notes[k] ? sharedData(C.notes[k]) : undefined;
+      const rh = hsh(remote), lh = hsh(L);
+      if (rh === lh) { if (rh === '-') delete C.base[k]; else C.base[k] = rh; continue; }
+      const localChanged = lh !== (C.base[k] || '-');
+      let take = !localChanged;
+      if (localChanged) take = ((r.data && r.data.u) || Date.parse(r.updated_at) || 0) > (L ? (L.u || 0) : (C.del[k] || 0));
+      if (take) {
+        if (remote) C.notes[k] = Object.assign({ id: r.id, pid }, remote); else delete C.notes[k];
+        if (rh === '-') delete C.base[k]; else C.base[k] = rh;
+        delete C.del[k]; changed.push(k);
+      }
+    }
+  }
+  C_CHANGED = changed;
+  /* push what differs from what the server last had */
+  const out = [];
+  for (const k of new Set([...Object.keys(C.notes), ...Object.keys(C.base), ...Object.keys(C.del)])) {
+    const pid = k.split('/')[0]; if (!C.projects[pid]) continue;
+    const n = C.notes[k], L = n ? sharedData(n) : undefined;
+    if (hsh(L) === (C.base[k] || '-')) { if (!n) delete C.del[k]; continue; }
+    const id = k.slice(pid.length + 1);
+    out.push(L ? { project_id: pid, kind: 'note', id, data: L, deleted: false } : { project_id: pid, kind: 'note', id, data: { u: C.del[k] || Date.now() }, deleted: true });
+  }
+  for (let i = 0; i < out.length; i += 200) {
+    const chunk = out.slice(i, i + 200);
+    await sbFetch('/rest/v1/project_items?on_conflict=project_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(chunk) });
+    for (const r of chunk) { const k = r.project_id + '/' + r.id; if (r.deleted) delete C.base[k]; else C.base[k] = hsh(r.data); delete C.del[k]; }
+  }
+}
+function refreshCommon() {
+  if (isTyping()) { C_PENDING = true; return; }
+  C_PENDING = false;
+  renderCommon(); renderProjectPage();
+  const top = NAV[NAV.length - 1];
+  if (top && isShared(top)) { if (!getNote(top)) { NAV = NAV.filter(getNote); NAV.length ? showNotePage() : closeNotePage(true); } else if (C_CHANGED.includes(top.slice(2))) showNotePage(); }
+  if (dayEd) dayEd.repaintAll();
+  if (TAB === 'common' && C.loaded && !C.profile && AUTH && !PROFILE_ASKED && !$('.layer')) { PROFILE_ASKED = true; profileSheet(); }
+}
+/* friends' edits show up while you're looking */
+setInterval(() => {
+  if (AUTH && !document.hidden && (TAB === 'common' || $('#projpage') || (NAV.length && isShared(NAV[NAV.length - 1])))) commonSync();
+}, 20000);
+
+/* ---------- Common tab ---------- */
+function renderCommon() {
+  const P = PANES.common;
+  if (!AUTH) {
+    P.innerHTML = head('Common', 'Shared with friends') + `<div class="card"><p class="lead" style="margin-top:0">Plan things together.</p>
+      <p class="p">Share projects with friends — folders of notes everyone in them can read and edit. Your own week and notes stay private.</p>
+      <div style="height:16px"></div><button class="btn-primary" type="button" data-signin>Sign in to start</button></div>`;
+    return;
+  }
+  if (!C.loaded) { P.innerHTML = head('Common', 'Shared with friends') + `<div class="empty">${C.err ? esc('Sync problem: ' + C.err) : 'Loading…'}</div>`; return; }
+  if (!C.profile) {
+    P.innerHTML = head('Common', 'Shared with friends') + `<div class="card"><p class="lead" style="margin-top:0">First, pick a username.</p>
+      <p class="p">Friends see your username and picture in shared projects.</p>
+      <div style="height:16px"></div><button class="btn-primary" type="button" data-profile>Create profile</button></div>`;
+    return;
+  }
+  const list = Object.values(C.projects).sort((a, b) => lastEdit(b) - lastEdit(a));
+  P.innerHTML = head('Common', '@' + esc(C.profile.username), `<button class="meBtn" type="button" data-profile aria-label="Your profile">${avatar(AUTH.user.id, 40)}</button>`) +
+    `<div class="rowbtns2"><button class="btn-soft" type="button" data-newproj>${I('plus', 18, 2)} New project</button><button class="btn-soft" type="button" data-join>${I('link', 18)} Join with link</button></div>` +
+    (list.length ? list.map((p) => {
+      const ns = projNotes(p.id), mem = C.members[p.id] || [];
+      return `<button class="pcard" type="button" data-proj="${p.id}"><span class="pt" style="background:${colorOf(p.id)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</span>
+        <span class="pn"><b>${esc(p.name)}</b><small>${mem.length} ${mem.length === 1 ? 'person' : 'people'} · ${ns.length} note${ns.length === 1 ? '' : 's'}${ns.length ? ' · ' + esc(when(lastEdit(p))) : ''}</small></span>${avatars(mem)}</button>`;
+    }).join('') : `<div class="empty">No projects yet.<br>Start one, or join a friend’s with their link.</div>`) +
+    (C.err ? `<p class="p" style="margin-top:12px;color:var(--danger)">Sync problem: ${esc(C.err)}</p>` : '');
+}
+PANES.common.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('[data-signin]')) return signInSheet();
+  if (t.closest('[data-profile]')) return profileSheet();
+  if (t.closest('[data-newproj]')) return ask('New project', '', 'Create', createProject);
+  if (t.closest('[data-join]')) return ask('Paste the invite link', '', 'Join', (v) => { const c = codeFrom(v); if (c) joinCode(c); else toast('That isn’t an invite link'); });
+  const p = t.closest('[data-proj]'); if (p) return openProject(p.dataset.proj);
+});
+async function createProject(name) {
+  const id = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
+  try {
+    await sbFetch('/rest/v1/projects', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ id, name: name.slice(0, 80) }]) });
+    await commonSync(); if (C.projects[id]) openProject(id);
+  } catch (e) { toast('Could not create the project: ' + e.message); }
+}
+
+/* ---------- joining ---------- */
+const codeFrom = (t) => { const m = String(t).match(/join=([A-Za-z0-9]+)/); return m ? m[1] : (/^[A-Za-z0-9]{16,40}$/.test(String(t).trim()) ? String(t).trim() : null); };
+async function joinCode(code) {
+  if (!AUTH) { localStorage.setItem('pa.pendingJoin', code); setTab('common'); toast('Sign in first, then you’re in'); signInSheet(); return; }
+  try {
+    const pid = await sbFetch('/rest/v1/rpc/join_project', { method: 'POST', body: JSON.stringify({ code }) });
+    localStorage.removeItem('pa.pendingJoin');
+    await commonSync(); setTab('common');
+    if (C.projects[pid]) { openProject(pid); toast(`You joined “${C.projects[pid].name}”`); }
+    if (!C.profile) { PROFILE_ASKED = true; profileSheet(); }
+  } catch (e) { localStorage.removeItem('pa.pendingJoin'); toast(/invalid invite/i.test(e.message) ? 'That invite link isn’t valid (any more).' : 'Could not join: ' + e.message); }
+}
+function invite(pid) {
+  const p = C.projects[pid]; if (!p) return;
+  const url = SITE + '#join=' + p.invite_code, text = `Join “${p.name}” on Plan accordingly`;
+  if (navigator.share) return navigator.share({ title: text, text, url }).catch(() => {});
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Invite link copied'), () => ask('Invite link', url, 'Done', () => {}));
+}
+/* after any sign-in: load Common and finish a pending invite */
+function onSignedIn() {
+  renderCommon(); commonSync();
+  const pj = localStorage.getItem('pa.pendingJoin'); if (pj) joinCode(pj);
+}
+
+/* ---------- project page ---------- */
+function openProject(pid) {
+  PROJ = pid;
+  let pg = $('#projpage'); const fresh = !pg;
+  if (fresh) { pg = frag('<div class="page" id="projpage"></div>'); $('#app').appendChild(pg); pg.addEventListener('click', projClick); }
+  renderProjectPage();
+  pg.querySelector('.scroll').scrollTop = 0;
+  if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => pg.classList.add('in')));
+}
+function closeProject() {
+  const pg = $('#projpage'); PROJ = null; if (!pg) return;
+  pg.id = ''; pg.classList.remove('in'); setTimeout(() => pg.remove(), 320); renderCommon();
+}
+function renderProjectPage() {
+  const pg = $('#projpage'); if (!pg) return;
+  const p = C.projects[PROJ]; if (!p) { closeProject(); return; }
+  const mem = C.members[p.id] || [], ns = projNotes(p.id).sort((a, b) => b.u - a.u);
+  const st = pg.querySelector('.scroll') ? pg.querySelector('.scroll').scrollTop : 0;
+  pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-pback>${I('chevL', 20, 2.2)}<span>Common</span></button>
+      <div style="display:flex"><button class="iconbtn" type="button" data-pnew aria-label="New note">${I('plus', 22, 2)}</button><button class="iconbtn" type="button" data-pmore aria-label="Project options">${I('more', 22)}</button></div></div>
+    <div class="scroll"><div class="crumb">${I('common', 13)} Shared project</div>
+      <h1 class="h1" style="margin:0 0 16px;word-break:break-word">${esc(p.name)}</h1>
+      <div class="mrow">${mem.map((u) => `<span class="m">${avatar(u, 46)}<span>${esc((personOf(u) || {}).username || 'new member')}</span></span>`).join('')}
+        <span class="m"><button class="avt" type="button" data-invite aria-label="Invite" style="--s:46px;--c:var(--surface);color:var(--accent);border:1.5px dashed var(--accent-line)">${I('plus', 20, 2)}</button><span>Invite</span></span></div>
+      <p class="sec" style="margin:20px 0 0">Notes</p>
+      <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${n.by && personOf(n.by) ? ' · @' + esc(personOf(n.by).username) : ''}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty">No notes yet. Tap + to write the first one.</div>'}</div></div>`;
+  pg.querySelector('.scroll').scrollTop = st;
+}
+function projClick(e) {
+  const t = e.target, p = C.projects[PROJ]; if (!p) return;
+  if (t.closest('[data-pback]')) return closeProject();
+  if (t.closest('[data-pnew]')) { const n = newShared(p.id); return openNote('s:' + sharedKey(n), true); }
+  if (t.closest('[data-invite]')) return invite(p.id);
+  const sn = t.closest('[data-sn]'); if (sn) return openNote('s:' + sn.dataset.sn);
+  if (t.closest('[data-pmore]')) {
+    const owner = AUTH && p.owner === AUTH.user.id;
+    actions(p.name, [
+      { label: 'Invite friends', icon: 'share', fn: () => invite(p.id) },
+      { label: 'Rename', icon: 'pencil', fn: () => ask('Rename project', p.name, 'Save', async (name) => {
+        const old = p.name;
+        try { await sbFetch(`/rest/v1/projects?id=eq.${p.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ name: name.slice(0, 80) }) }); renameProjectLinks(old, name); await commonSync(); }
+        catch (err) { toast('Could not rename: ' + err.message); }
+      }) },
+      owner
+        ? { label: 'Delete project for everyone', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${p.name}”?`, 'All its notes are deleted for every member. This can’t be undone.', 'Delete project', async () => {
+            try { await sbFetch(`/rest/v1/projects?id=eq.${p.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); closeProject(); await commonSync(); toast('Project deleted'); }
+            catch (err) { toast('Could not delete: ' + err.message); }
+          }) }
+        : { label: 'Leave project', icon: 'trash', danger: true, fn: () => confirmSheet(`Leave “${p.name}”?`, 'You can rejoin with an invite link.', 'Leave project', async () => {
+            try { await sbFetch(`/rest/v1/project_members?project_id=eq.${p.id}&user_id=eq.${AUTH.user.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); closeProject(); await commonSync(); toast('You left the project'); }
+            catch (err) { toast('Could not leave: ' + err.message); }
+          }) }
+    ]);
+  }
+}
+function renameProjectLinks(from, to) {
+  const a = '[[' + from + '/', b = '[[' + to + '/';
+  for (const d of Object.values(S.days)) if (d.md.includes(a)) d.md = d.md.split(a).join(b);
+  for (const n of Object.values(S.notes)) if (n.md.includes(a)) n.md = n.md.split(a).join(b);
+  saveSoon(); renderWeek();
+}
+
+/* ---------- profile (username + picture) ---------- */
+function resizeImage(file, size = 192) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'), m = Math.min(img.naturalWidth, img.naturalHeight);
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, size, size);
+      URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+function profileSheet() {
+  if (!AUTH) return signInSheet();
+  let pic = C.profile ? C.profile.avatar : null;
+  const { L, close } = sheet(`<p class="sh-t">${C.profile ? 'Your profile' : 'Create your profile'}</p><p class="sh-s">Friends see your username and picture in shared projects.</p>
+    <button class="avpick" type="button" data-pick><span data-av></span><span data-pl>Choose photo</span></button><input type="file" accept="image/*" hidden>
+    <label class="field"><span>Username</span><input type="text" autocapitalize="off" autocomplete="username" spellcheck="false" maxlength="20" placeholder="e.g. mariboy" enterkeyhint="done"></label>
+    <p class="sh-s" style="margin:8px 4px 0">3–20 characters: a–z, 0–9, _ and .</p>
+    <div style="height:12px"></div><button class="btn-primary" type="button" data-save>Save</button>
+    <p class="sh-s" data-msg style="margin:12px 4px 0;color:var(--danger)" hidden></p>`);
+  const inp = $('input[type=text]', L), file = $('input[type=file]', L), msg = $('[data-msg]', L);
+  const draw = () => {
+    $('[data-av]', L).innerHTML = pic ? `<span class="avt" style="--s:88px"><img src="${esc(pic)}" alt=""></span>` : `<span class="avt" style="--s:88px;--c:${colorOf(AUTH.user.id)}">${esc((inp.value || '?')[0].toUpperCase())}</span>`;
+    $('[data-pl]', L).textContent = pic ? 'Change photo' : 'Choose photo';
+  };
+  inp.value = C.profile ? C.profile.username : ''; draw();
+  if (!C.profile) inp.focus();
+  inp.addEventListener('input', () => { const v = inp.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''); if (v !== inp.value) inp.value = v; if (!pic) draw(); });
+  $('[data-pick]', L).addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => { const f = file.files[0]; if (!f) return; try { pic = await resizeImage(f); draw(); } catch (e) { msg.textContent = 'Could not read that picture.'; msg.hidden = false; } });
+  const save = async () => {
+    const u = inp.value.trim();
+    if (!/^[a-z0-9_.]{3,20}$/.test(u)) { msg.textContent = 'Use 3–20 characters: a–z, 0–9, _ and .'; msg.hidden = false; return; }
+    const b = $('[data-save]', L); b.disabled = true; b.textContent = 'Saving…'; msg.hidden = true;
+    try {
+      await sbFetch('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ id: AUTH.user.id, username: u, avatar: pic }]) });
+      C.profile = { id: AUTH.user.id, username: u, avatar: pic }; saveC(); close(); renderCommon(); renderProjectPage(); toast('Profile saved');
+    } catch (e) {
+      msg.textContent = e.code === '23505' || /duplicate|unique/i.test(e.message) ? 'That username is taken — try another.' : e.message; msg.hidden = false;
+      b.disabled = false; b.textContent = 'Save';
+    }
+  };
+  $('[data-save]', L).addEventListener('click', save);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+}
+
+/* =========================================================
    Tabs + boot
    ========================================================= */
 let TAB = 'week';
@@ -1653,6 +1988,7 @@ function setTab(t) {
   PANES[t].scrollTop = PANES[t]._st || 0;
   renderTabbar();
   if (t === 'notes') renderTree();
+  if (t === 'common') { renderCommon(); if (AUTH) commonSync(); }
 }
 $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function renderAll() { renderWeek(); renderNotes(); renderCommon(); }
@@ -1664,9 +2000,9 @@ renderTabbar();
 renderAll();
 authFromLink();
 window.addEventListener('hashchange', authFromLink);
-if (AUTH) sync();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTH) sync(); });
-window.addEventListener('online', () => { if (AUTH) sync(); });
+if (AUTH) { sync(); commonSync(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AUTH) { sync(); commonSync(); } });
+window.addEventListener('online', () => { if (AUTH) { sync(); commonSync(); } });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadSW = !!navigator.serviceWorker.controller;

@@ -15,7 +15,7 @@ Read it before changing anything, and update it when a decision changes.
 |---|---|---|
 | **This week** (default) | v1 | Seven days listed vertically, Mon–Sun. Each day is a mini note. |
 | **Notes** | v1 | A repository of markdown notes in folders, browsed through an explorer. |
-| **Common** | v2 placeholder | Shared projects with friends. Shows the plan only for now. |
+| **Common** | v1 | Shared projects with friends: profiles, invite links, shared notes. |
 
 ### This week
 - Each row = one day. The date column sits on the left (weekday + day number; today has a filled blue circle, past days are dimmed).
@@ -37,6 +37,14 @@ Read it before changing anything, and update it when a decision changes.
 - `•••` on a row → folder: new note here, new folder here, rename, move, delete (with its contents). Note: rename, move, copy as Markdown, delete.
 - Search field filters by title and content and shows a snippet.
 - A note opens as a full page sliding in from the right: folder path, big title, editor. Back returns to wherever you came from (the week, the notes list, or the previous note).
+
+### Common (shared projects)
+- Needs sign-in (same account as sync). The first visit asks for a **profile**: username (3–20 chars, a–z 0–9 _ .; unique) and an optional **picture** (cropped square, resized to 192 px JPEG on the phone, stored as a data URL in `profiles.avatar`). Tap your avatar top-right to edit.
+- **Projects** = a flat list of shared notes. Cards show name, people, notes, last edit, and the members' avatars (stacked circles). "New project", "Join with link".
+- **Project page**: members row (avatars + usernames, dashed "+" = invite), notes list (last edit + who), `+` new note, `•••` invite / rename (any member) / delete for everyone (owner) / leave (others).
+- **Invites**: `https://waltmari-san.github.io/plan-accordingly/#join=<invite_code>` via the iOS share sheet. Opening it signed out remembers the code, asks to sign in / create an account, then joins and asks for a profile. "Join with link" accepts a pasted link or code (useful when the link opened in Safari but you use the Home Screen app).
+- **Shared notes** use the normal note page and editor (crumb shows the project, "Edited … by @user"). They sync every ~1 s after an edit, on open/foreground, and every 20 s while Common, a project or a shared note is open. Newer edit wins, like personal sync. Deleting a shared note deletes it for everyone (with Undo).
+- **Links**: `[[Project/Note title]]` from days (or notes) opens the shared note; a missing one is created in that project. The `[[` picker lists shared notes as "Project / Title". Renaming a shared note or a project rewrites those links in your own days and notes.
 
 ### Editor (shared by day notes and notes)
 Block-based, Notion-style. Every line is a block. The block you're in shows its raw inline markdown; all other blocks are rendered.
@@ -115,6 +123,11 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - While you're typing, incoming changes are applied to the data but the screen re-renders only after you stop.
 - Not encrypted end-to-end (yet): the project owner can see rows in the Supabase dashboard. Possible later: passphrase-based AES-GCM on the device.
 
+### Common data (Supabase, `supabase-common.sql`)
+- `profiles (id = user, username unique, avatar)`, `projects (id, name, owner, invite_code)`, `project_members (project_id, user_id)`, `project_items (project_id, kind, id, data jsonb, deleted, updated_by, updated_at)` — `kind` is `'note'` now; photos / strats can be new kinds later.
+- Rules: projects + items only for members (`is_member()`); joining only via `join_project(code)`; owner deletes, anyone leaves; members can rename (only the `name` column is updatable); profiles visible to yourself and people you share a project with (`shares_project()`).
+- Client cache in localStorage `pa.common` (projects, members, people, notes keyed `projectId/noteId`, sync bookkeeping per project). Shared note ids in the page stack (`NAV`) are `'s:' + projectId/noteId`; `getNote()` resolves both kinds.
+
 ### Data (localStorage key `pa.v1`)
 ```js
 {
@@ -148,6 +161,12 @@ Text inputs are ≥16px so iOS doesn't zoom.
 ---
 
 ## 4. Roadmap
+
+### Next for Common / notes
+- **Photos** in notes (personal and shared): resize on the phone (~1600 px JPEG), upload to Supabase Storage (bucket per user / per project with the same member rules), insert as `![](…)` block. Free plan has 1 GB storage — resize keeps that far away.
+- **CS strat planner** (project type for the CS team): map board with draggable player tokens (5 per side), utility markers (smoke / flash / molly / HE) and arrows, several steps per strat (setup → execute → post-plant), roles per player, saved as a `kind: 'strat'` project item so it syncs like notes. Use self-drawn simplified map layouts or uploaded screenshots (Valve's radar images are copyrighted). Stats like Leetify / scope.gg only if they offer an API for it; demo parsing would be a separate, much bigger project.
+- Mentions: `@username` on a to-do shows it in that person's week.
+- Realtime (Supabase Realtime) instead of 20 s polling.
 
 ### v1.x (small)
 - Swipe left/right on the week to change weeks
