@@ -232,6 +232,41 @@ html.kb .pop{bottom:60px}
 .avpick{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 14px;color:var(--accent);font-size:14px;font-weight:600}
 .rowbtns2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}
 .btn-soft{height:46px;border:0;border-radius:12px;background:var(--surface);color:var(--text);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+/* counter-strike */
+.cs-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cs-actions button{height:74px;border:0;border-radius:14px;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:600}
+.cs-actions button svg{color:var(--accent)}
+.bcard{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:10px 0;border-bottom:1px solid var(--row);text-align:left;color:var(--text)}
+.bcard .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.bcard .nm b{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcard .nm small{font-size:12px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bthumb{width:68px;height:68px;border-radius:10px;overflow:hidden;flex:none;background:#0B0F18}
+.bthumb svg{width:100%;height:100%;display:block}
+.bstage{position:relative}
+.bwrap{width:100%;aspect-ratio:1/1;overflow:auto;border-radius:14px;background:#0B0F18;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.bwrap svg{display:block;width:calc(100% * var(--z,1));height:auto;-webkit-user-select:none;user-select:none}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:36px;height:36px;border-radius:10px;border:0;background:rgba(15,20,32,.85);color:var(--text);display:flex;align-items:center;justify-content:center}
+.btools{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.btools::-webkit-scrollbar{display:none}
+.btools button{flex:none;min-width:54px;height:54px;border-radius:12px;border:0;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;gap:3px;padding:0 6px}
+.btools button.on{background:var(--accent-bg);color:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-line)}
+.colors{display:flex;gap:12px;padding:8px 2px 2px}
+.colors button{width:30px;height:30px;border-radius:999px;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line2)}
+.colors button.on{box-shadow:0 0 0 2px var(--text)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{height:34px;padding:0 12px;border-radius:999px;border:0;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--accent-bg);color:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-line)}
+.dot{width:9px;height:9px;border-radius:999px;display:inline-block;flex:none;vertical-align:middle}
+.shot{width:100%;border-radius:12px;display:block;min-height:60px;background:var(--surface)}
+.viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.types{display:flex;flex-direction:column;gap:8px}
+.typecard{width:100%;border:0;border-radius:14px;background:var(--surface);display:flex;gap:12px;align-items:center;padding:12px 14px;text-align:left;color:var(--text)}
+.typecard .ic{width:36px;height:36px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--accent);flex:none}
+.typecard b{display:block;font-size:15px;font-weight:600}
+.typecard small{font-size:12.5px;color:var(--muted)}
+.typecard.on{box-shadow:inset 0 0 0 1.5px var(--accent-line);background:var(--accent-bg)}
 /* sheets, toast */
 .layer{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end}
 .backdrop{position:absolute;inset:0;background:rgba(2,4,9,.72);opacity:0;transition:opacity .2s}
@@ -273,7 +308,7 @@ const PANES = { week: document.getElementById('p-week'), notes: Object.assign(do
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1434,8 +1469,8 @@ async function sbFetch(path, opt = {}, auth = true) {
   if (!r.ok) {
     const msg = (body && (body.msg || body.message || body.error_description || body.error)) || ('HTTP ' + r.status);
     const code = body && (body.code || body.error_code);
-    const missing = code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || /relation .* does not exist|Could not find the (table|function)/i.test(msg);
-    const file = /profiles|project|rpc\//.test(path) ? 'supabase-common.sql' : 'supabase-setup.sql';
+    const missing = code === 'PGRST204' || code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || /relation .* does not exist|Could not find the (table|function)/i.test(msg);
+    const file = (code === 'PGRST204' || /'type' column|column .*type/i.test(msg)) ? 'supabase-cs.sql' : /profiles|project|rpc\//.test(path) ? 'supabase-common.sql' : 'supabase-setup.sql';
     throw Object.assign(new Error(missing ? `Setup missing: run ${file} in your Supabase project` : msg), { status: r.status, code });
   }
   return body;
@@ -1666,7 +1701,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-gear]'))
    Shared notes sync like personal ones: pull per project, merge (newer edit wins), push.
    ========================================================= */
 const COMMON_KEY = 'pa.common';
-const blankC = (uid = null) => ({ uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, cur: {}, last: 0, err: null });
+const blankC = (uid = null) => ({ uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, items: {}, ibase: {}, idel: {}, cur: {}, last: 0, err: null });
 let C = Object.assign(blankC(), readJson(COMMON_KEY) || {});
 let PROJ = null, C_PENDING = false, PROFILE_ASKED = false, cSyncing = null, cAgain = false, cT = 0, C_CHANGED = [];
 const saveC = () => { try { localStorage.setItem(COMMON_KEY, JSON.stringify(C)); } catch (e) {} };
@@ -1728,7 +1763,7 @@ async function doCommonSync() {
   if (C.uid !== me) C = blankC(me);
   const [mine, projects, members] = await Promise.all([
     sbFetch(`/rest/v1/profiles?select=id,username,avatar&id=eq.${me}`),
-    sbFetch('/rest/v1/projects?select=id,name,owner,invite_code,updated_at'),
+    sbFetch('/rest/v1/projects?select=*'),
     sbFetch('/rest/v1/project_members?select=project_id,user_id,joined_at&order=joined_at.asc')
   ]);
   C.profile = mine[0] || null; C.loaded = true;
@@ -1742,17 +1777,19 @@ async function doCommonSync() {
   for (const k of Object.keys(C.base)) if (!C.projects[k.split('/')[0]]) delete C.base[k];
   for (const k of Object.keys(C.del)) if (!C.projects[k.split('/')[0]]) delete C.del[k];
   for (const pid of Object.keys(C.cur)) if (!C.projects[pid]) delete C.cur[pid];
+  for (const m of [C.items, C.ibase, C.idel]) for (const k of Object.keys(m)) if (!C.projects[k.split('/')[0]]) delete m[k];
   /* pull + merge, per project (a newly joined project starts from the beginning) */
   const changed = [];
   for (const pid of Object.keys(C.projects)) {
     const since = C.cur[pid] ? new Date(Date.parse(C.cur[pid]) - 5000).toISOString() : null;
     let rows = [];
     for (let off = 0; ; off += 1000) {
-      const b = await sbFetch(`/rest/v1/project_items?select=kind,id,data,deleted,updated_at&project_id=eq.${pid}&kind=eq.note${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
+      const b = await sbFetch(`/rest/v1/project_items?select=kind,id,data,deleted,updated_at&project_id=eq.${pid}${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
       rows = rows.concat(b); if (b.length < 1000) break;
     }
     for (const r of rows) {
       if (!C.cur[pid] || r.updated_at > C.cur[pid]) C.cur[pid] = r.updated_at;
+      if (r.kind !== 'note') { await mergeItemRow(pid, r, changed); continue; }
       const k = pid + '/' + r.id, remote = r.deleted ? null : sharedData(r.data || {}), L = C.notes[k] ? sharedData(C.notes[k]) : undefined;
       const rh = hsh(remote), lh = hsh(L);
       if (rh === lh) { if (rh === '-') delete C.base[k]; else C.base[k] = rh; continue; }
@@ -1781,11 +1818,12 @@ async function doCommonSync() {
     await sbFetch('/rest/v1/project_items?on_conflict=project_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(chunk) });
     for (const r of chunk) { const k = r.project_id + '/' + r.id; if (r.deleted) delete C.base[k]; else C.base[k] = hsh(r.data); delete C.del[k]; }
   }
+  await pushItems(); // boards, utility, map images, pictures
 }
 function refreshCommon() {
   if (isTyping()) { C_PENDING = true; return; }
   C_PENDING = false;
-  renderCommon(); renderProjectPage();
+  renderCommon(); refreshCs();
   const top = NAV[NAV.length - 1];
   if (top && isShared(top)) { if (!getNote(top)) { NAV = NAV.filter(getNote); NAV.length ? showNotePage() : closeNotePage(true); } else if (C_CHANGED.includes(top.slice(2))) showNotePage(); }
   if (dayEd) dayEd.repaintAll();
@@ -1793,7 +1831,7 @@ function refreshCommon() {
 }
 /* friends' edits show up while you're looking */
 setInterval(() => {
-  if (AUTH && !document.hidden && (TAB === 'common' || $('#projpage') || (NAV.length && isShared(NAV[NAV.length - 1])))) commonSync();
+  if (AUTH && !document.hidden && (TAB === 'common' || $('#projpage') || $('#boardpage') || $('#sheetpage') || (NAV.length && isShared(NAV[NAV.length - 1])))) commonSync();
 }, 20000);
 
 /* ---------- Common tab ---------- */
@@ -1818,7 +1856,7 @@ function renderCommon() {
     (list.length ? list.map((p) => {
       const ns = projNotes(p.id), mem = C.members[p.id] || [];
       return `<button class="pcard" type="button" data-proj="${p.id}"><span class="pt" style="background:${colorOf(p.id)}">${esc((p.name.trim()[0] || '?').toUpperCase())}</span>
-        <span class="pn"><b>${esc(p.name)}</b><small>${mem.length} ${mem.length === 1 ? 'person' : 'people'} · ${ns.length} note${ns.length === 1 ? '' : 's'}${ns.length ? ' · ' + esc(when(lastEdit(p))) : ''}</small></span>${avatars(mem)}</button>`;
+        <span class="pn"><b>${esc(p.name)}</b><small>${p.type === 'cs' ? 'Counter-Strike · ' : ''}${mem.length} ${mem.length === 1 ? 'person' : 'people'} · ${ns.length} note${ns.length === 1 ? '' : 's'}${ns.length ? ' · ' + esc(when(lastEdit(p))) : ''}</small></span>${avatars(mem)}</button>`;
     }).join('') : `<div class="empty">No projects yet.<br>Start one, or join a friend’s with their link.</div>`) +
     (C.err ? `<p class="p" style="margin-top:12px;color:var(--danger)">Sync problem: ${esc(C.err)}</p>` : '');
 }
@@ -1826,14 +1864,14 @@ PANES.common.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-signin]')) return signInSheet();
   if (t.closest('[data-profile]')) return profileSheet();
-  if (t.closest('[data-newproj]')) return ask('New project', '', 'Create', createProject);
+  if (t.closest('[data-newproj]')) return newProjectSheet();
   if (t.closest('[data-join]')) return ask('Paste the invite link', '', 'Join', (v) => { const c = codeFrom(v); if (c) joinCode(c); else toast('That isn’t an invite link'); });
   const p = t.closest('[data-proj]'); if (p) return openProject(p.dataset.proj);
 });
-async function createProject(name) {
+async function createProject(name, type = 'general') {
   const id = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
   try {
-    await sbFetch('/rest/v1/projects', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ id, name: name.slice(0, 80) }]) });
+    await sbFetch('/rest/v1/projects', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([Object.assign({ id, name: name.slice(0, 80) }, type !== 'general' ? { type } : {})]) });
     await commonSync(); if (C.projects[id]) openProject(id);
   } catch (e) { toast('Could not create the project: ' + e.message); }
 }
@@ -1872,6 +1910,8 @@ function openProject(pid) {
   if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => pg.classList.add('in')));
 }
 function closeProject() {
+  for (const id of ['utilpage', 'sheetpage', 'boardpage']) closeLayer(id);
+  BOARD = null; SHEET = null; UDRAFT = null;
   const pg = $('#projpage'); PROJ = null; if (!pg) return;
   pg.id = ''; pg.classList.remove('in'); setTimeout(() => pg.remove(), 320); renderCommon();
 }
@@ -1881,18 +1921,20 @@ function renderProjectPage() {
   const mem = C.members[p.id] || [], ns = projNotes(p.id).sort((a, b) => b.u - a.u);
   const st = pg.querySelector('.scroll') ? pg.querySelector('.scroll').scrollTop : 0;
   pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-pback>${I('chevL', 20, 2.2)}<span>Common</span></button>
-      <div style="display:flex"><button class="iconbtn" type="button" data-pnew aria-label="New note">${I('plus', 22, 2)}</button><button class="iconbtn" type="button" data-pmore aria-label="Project options">${I('more', 22)}</button></div></div>
-    <div class="scroll"><div class="crumb">${I('common', 13)} Shared project</div>
+      <div style="display:flex">${p.type === 'cs' ? '' : `<button class="iconbtn" type="button" data-pnew aria-label="New note">${I('plus', 22, 2)}</button>`}<button class="iconbtn" type="button" data-pmore aria-label="Project options">${I('more', 22)}</button></div></div>
+    <div class="scroll"><div class="crumb">${I('common', 13)} ${p.type === 'cs' ? 'Counter-Strike project' : 'Shared project'}</div>
       <h1 class="h1" style="margin:0 0 16px;word-break:break-word">${esc(p.name)}</h1>
       <div class="mrow">${mem.map((u) => `<span class="m">${avatar(u, 46)}<span>${esc((personOf(u) || {}).username || 'new member')}</span></span>`).join('')}
         <span class="m"><button class="avt" type="button" data-invite aria-label="Invite" style="--s:46px;--c:var(--surface);color:var(--accent);border:1.5px dashed var(--accent-line)">${I('plus', 20, 2)}</button><span>Invite</span></span></div>
-      <p class="sec" style="margin:20px 0 0">Notes</p>
-      <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${n.by && personOf(n.by) ? ' · @' + esc(personOf(n.by).username) : ''}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty">No notes yet. Tap + to write the first one.</div>'}</div></div>`;
+      ${p.type === 'cs' ? '<div style="height:16px"></div>' + csProjectHtml(p) : `<p class="sec" style="margin:20px 0 0">Notes</p>
+      <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${n.by && personOf(n.by) ? ' · @' + esc(personOf(n.by).username) : ''}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty">No notes yet. Tap + to write the first one.</div>'}</div>`}</div>`;
   pg.querySelector('.scroll').scrollTop = st;
+  hydrateImgs(pg);
 }
 function projClick(e) {
   const t = e.target, p = C.projects[PROJ]; if (!p) return;
   if (t.closest('[data-pback]')) return closeProject();
+  if (p.type === 'cs' && csProjectClick(t, p) !== false) return;
   if (t.closest('[data-pnew]')) { const n = newShared(p.id); return openNote('s:' + sharedKey(n), true); }
   if (t.closest('[data-invite]')) return invite(p.id);
   const sn = t.closest('[data-sn]'); if (sn) return openNote('s:' + sn.dataset.sn);
@@ -1970,6 +2012,444 @@ function profileSheet() {
   };
   $('[data-save]', L).addEventListener('click', save);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+}
+
+/* =========================================================
+   COUNTER-STRIKE projects (project.type = 'cs')
+   Items in project_items besides notes:
+     board  {title, map, tokens:[{id,side,n,x,y}], strokes:[{id,tool,color,pts}], marks:[{id,type,x,y}]}
+     sheet  {title, map}                         — a utility sheet
+     util   {sheet, map, title, type, side, land:[x,y], from:[x,y]|null, text, img}
+     map    id = map key, {img}                  — the project's background image for that map
+     img    {src} (JPEG data URL)                — cached on the phone in IndexedDB, not localStorage
+   Coordinates are 0…1000 on a square map.
+   ========================================================= */
+const MAPS = [['inferno', 'Inferno'], ['mirage', 'Mirage'], ['ancient', 'Ancient'], ['anubis', 'Anubis'], ['dust2', 'Dust II'], ['cache', 'Cache'], ['nuke', 'Nuke'], ['cobblestone', 'Cobblestone']];
+const mapName = (k) => (MAPS.find((m) => m[0] === k) || [k, k])[1];
+const UT = { smoke: ['Smoke', '#C8D2E1'], flash: ['Flash', '#FFF3A6'], molly: ['Molly', '#FF8A3D'], he: ['HE', '#FF5A5A'] };
+const SIDE = { t: ['T', '#F2A541'], ct: ['CT', '#5B9BFF'] };
+const PEN_COLORS = ['#FFFFFF', '#FFD84D', '#FF5A5A', '#34D3B0', '#5B9BFF'];
+
+/* ---------- images: IndexedDB cache ---------- */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('pa-images', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('img');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('img', mode), q = fn(t.objectStore('img')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: (k) => run('readonly', (s) => s.get(k)), put: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
+})();
+const IMG_MEM = {};
+async function imgSrc(id) { if (!id) return null; if (IMG_MEM[id]) return IMG_MEM[id]; try { const s = await IDB.get(id); if (s) IMG_MEM[id] = s; return s || null; } catch (e) { return null; } }
+/* fill every <img data-img> / <image data-img> inside root once the picture is available */
+function hydrateImgs(root) {
+  $$('[data-img]', root || document).forEach(async (el) => {
+    const src = await imgSrc(el.dataset.img); if (!src) return;
+    if (el.tagName.toLowerCase() === 'image') el.setAttribute('href', src); else el.src = src;
+    el.classList.add('ok');
+  });
+}
+function resizeMax(file, max, quality = 0.8) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+async function addImage(pid, file, max) {
+  const src = await resizeMax(file, max), id = 'i' + uid();
+  await IDB.put(id, src); IMG_MEM[id] = src;
+  putItem({ pid, kind: 'img', id });
+  return id;
+}
+function pickFile(cb) {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+  f.onchange = () => { if (f.files[0]) cb(f.files[0]); };
+  f.click();
+}
+
+/* ---------- generic project items (everything except notes) ---------- */
+const ikey = (pid, kind, id) => `${pid}/${kind}:${id}`;
+const itemData = (it) => { const d = Object.assign({}, it); delete d.pid; delete d.kind; delete d.id; return d; };
+const itemsOf2 = (pid, kind) => Object.values(C.items || {}).filter((v) => v.pid === pid && v.kind === kind);
+const getItem = (pid, kind, id) => (C.items || {})[ikey(pid, kind, id)];
+function putItem(it) { it.u = Date.now(); it.by = AUTH && AUTH.user.id; C.items[ikey(it.pid, it.kind, it.id)] = it; saveC(); commonSyncSoon(); return it; }
+function delItem(it) { const k = ikey(it.pid, it.kind, it.id); delete C.items[k]; C.idel[k] = Date.now(); saveC(); commonSyncSoon(); }
+const mapImg = (pid, map) => { const m = getItem(pid, 'map', map); return m && m.img; };
+async function setMapImage(pid, map) {
+  pickFile(async (file) => {
+    try { const img = await addImage(pid, file, 1400); putItem(Object.assign(getItem(pid, 'map', map) || { pid, kind: 'map', id: map }, { img })); toast(`${mapName(map)} map image set for everyone in the project`); refreshCs(); }
+    catch (e) { toast('Could not read that picture'); }
+  });
+}
+
+/* sync for items: called from doCommonSync for every non-note row / for pushing */
+async function mergeItemRow(pid, r, changed) {
+  const k = ikey(pid, r.kind, r.id);
+  const strip = (d) => d ? (r.kind === 'img' ? { u: d.u || 0, by: d.by || null } : d) : null;
+  const remote = r.deleted ? null : strip(r.data || {}), cur = C.items[k], L = cur ? strip(itemData(cur)) : undefined;
+  const rh = hsh(remote), lh = hsh(L);
+  if (rh === lh) { if (rh === '-') delete C.ibase[k]; else C.ibase[k] = rh; return; }
+  const localChanged = lh !== (C.ibase[k] || '-');
+  let take = !localChanged;
+  if (localChanged) take = ((r.data && r.data.u) || Date.parse(r.updated_at) || 0) > (L ? (L.u || 0) : (C.idel[k] || 0));
+  if (!take) return;
+  if (remote) {
+    if (r.kind === 'img' && r.data && r.data.src) { try { await IDB.put(r.id, r.data.src); IMG_MEM[r.id] = r.data.src; } catch (e) {} }
+    C.items[k] = Object.assign({ pid, kind: r.kind, id: r.id }, remote);
+  } else delete C.items[k];
+  if (rh === '-') delete C.ibase[k]; else C.ibase[k] = rh;
+  delete C.idel[k]; changed.push(k);
+}
+async function pushItems() {
+  const rows = [], imgs = [];
+  for (const k of new Set([...Object.keys(C.items), ...Object.keys(C.ibase), ...Object.keys(C.idel)])) {
+    const pid = k.split('/')[0]; if (!C.projects[pid]) continue;
+    const rest = k.slice(pid.length + 1), kind = rest.slice(0, rest.indexOf(':')), id = rest.slice(rest.indexOf(':') + 1);
+    const it = C.items[k], d = it ? itemData(it) : undefined, hd = it ? (kind === 'img' ? { u: d.u || 0, by: d.by || null } : d) : undefined;
+    if (hsh(hd) === (C.ibase[k] || '-')) { if (!it) delete C.idel[k]; continue; }
+    if (!it) rows.push({ k, row: { project_id: pid, kind, id, data: { u: C.idel[k] || Date.now() }, deleted: true }, h: '-' });
+    else if (kind === 'img') { const src = await imgSrc(id); if (src) imgs.push({ k, row: { project_id: pid, kind, id, data: Object.assign({}, hd, { src }), deleted: false }, h: hsh(hd) }); }
+    else rows.push({ k, row: { project_id: pid, kind, id, data: d, deleted: false }, h: hsh(hd) });
+  }
+  const send = async (list) => {
+    await sbFetch('/rest/v1/project_items?on_conflict=project_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(list.map((x) => x.row)) });
+    for (const x of list) { if (x.h === '-') delete C.ibase[x.k]; else C.ibase[x.k] = x.h; delete C.idel[x.k]; }
+  };
+  for (const x of imgs) await send([x]);              // pictures one at a time (they're big)
+  for (let i = 0; i < rows.length; i += 100) await send(rows.slice(i, i + 100));
+}
+
+/* ---------- drawing a map board as SVG ---------- */
+const markSvg = (type, x, y, id, scale = 1) => {
+  const s = scale, c = UT[type][1], a = id ? ` data-id="${id}" data-k="mark"` : '';
+  if (type === 'smoke') return `<g${a} transform="translate(${x} ${y})"><circle r="${44 * s}" fill="${c}" fill-opacity=".45" stroke="${c}" stroke-width="${4 * s}"/></g>`;
+  if (type === 'molly') return `<g${a} transform="translate(${x} ${y})"><circle r="${34 * s}" fill="${c}" fill-opacity=".5" stroke="${c}" stroke-width="${4 * s}" stroke-dasharray="${8 * s} ${6 * s}"/></g>`;
+  if (type === 'flash') return `<g${a} transform="translate(${x} ${y})"><polygon points="${[0, -30, 9, -9, 30, 0, 9, 9, 0, 30, -9, 9, -30, 0, -9, -9].map((v) => v * s).join(' ')}" fill="${c}" stroke="#0B0F18" stroke-width="${3 * s}"/></g>`;
+  return `<g${a} transform="translate(${x} ${y})"><circle r="${20 * s}" fill="${c}" stroke="#0B0F18" stroke-width="${3 * s}"/><circle r="${7 * s}" fill="#0B0F18"/></g>`;
+};
+const tokenSvg = (t, scale = 1) => `<g data-id="${t.id}" data-k="token" transform="translate(${t.x} ${t.y})"><circle r="${27 * scale}" fill="${SIDE[t.side][1]}" stroke="#0B0F18" stroke-width="${4 * scale}"/><text text-anchor="middle" dy="${11 * scale}" font-size="${31 * scale}" font-weight="700" fill="#0B0F18" font-family="Inter,system-ui,sans-serif">${t.n}</text></g>`;
+const pathD = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+function mapBg(pid, map, interactive) {
+  const img = mapImg(pid, map);
+  if (img) return `<rect width="1000" height="1000" fill="#0B0F18"/><image data-img="${img}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet"/>`;
+  let g = '<rect width="1000" height="1000" fill="#0F1420"/>';
+  for (let i = 100; i < 1000; i += 100) g += `<path d="M${i} 0V1000M0 ${i}H1000" stroke="#1A2131" stroke-width="2"/>`;
+  return g + `<text x="500" y="${interactive ? 470 : 530}" text-anchor="middle" font-size="${interactive ? 64 : 110}" font-weight="700" fill="#232C3F" font-family="Inter,system-ui,sans-serif">${esc(mapName(map))}</text>` +
+    (interactive ? `<text x="500" y="545" text-anchor="middle" font-size="30" fill="#4A556B" font-family="Inter,system-ui,sans-serif">No map image yet — ••• → Set map image</text>` : '');
+}
+function boardSvg(b, opts = {}) {
+  const defs = `<defs>${PEN_COLORS.map((c, i) => `<marker id="ah${i}${opts.uid || ''}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;
+  const strokes = (b.strokes || []).map((s) => {
+    const ci = Math.max(0, PEN_COLORS.indexOf(s.color));
+    return `<path data-id="${s.id}" data-k="stroke" d="${pathD(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.tool === 'arrow' ? 7 : 6}" stroke-linecap="round" stroke-linejoin="round"${s.tool === 'arrow' ? ` marker-end="url(#ah${ci}${opts.uid || ''})"` : ''}/>` +
+      (opts.interactive ? `<path data-id="${s.id}" data-k="stroke" d="${pathD(s.pts)}" fill="none" stroke="transparent" stroke-width="34" stroke-linecap="round"/>` : '');
+  }).join('');
+  return `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">${defs}${mapBg(b.pid, b.map, opts.interactive)}${strokes}${(b.marks || []).map((m) => markSvg(m.type, m.x, m.y, m.id)).join('')}${(b.tokens || []).map((t) => tokenSvg(t)).join('')}</svg>`;
+}
+function utilSvg(u, opts = {}) {
+  let s = `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">${mapBg(u.pid, u.map, opts.interactive)}`;
+  if (u.from && u.land) s += `<path d="M${u.from[0]} ${u.from[1]} L${u.land[0]} ${u.land[1]}" stroke="${UT[u.type][1]}" stroke-width="6" stroke-dasharray="18 14" stroke-linecap="round"/>`;
+  if (u.from) s += `<g transform="translate(${u.from[0]} ${u.from[1]})"><circle r="17" fill="${SIDE[u.side || 't'][1]}" stroke="#0B0F18" stroke-width="4"/></g>`;
+  if (u.land) s += markSvg(u.type, u.land[0], u.land[1], null, opts.big ? 1.25 : 1.6);
+  return s + '</svg>';
+}
+
+/* ---------- small layer pages (board, sheet, util) stacked above the project page ---------- */
+function layerPage(id, render, onClick) {
+  let pg = $('#' + id); const fresh = !pg;
+  if (fresh) { pg = frag(`<div class="page" id="${id}"></div>`); $('#app').appendChild(pg); pg.addEventListener('click', onClick); }
+  render(pg); hydrateImgs(pg);
+  if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => pg.classList.add('in')));
+  return pg;
+}
+function closeLayer(id) { const pg = $('#' + id); if (!pg) return; pg.id = ''; pg.classList.remove('in'); setTimeout(() => pg.remove(), 320); }
+function refreshCs() {
+  renderProjectPage();
+  if ($('#boardpage') && BOARD && !BDRAG) renderBoardPage();
+  if ($('#sheetpage') && SHEET) renderSheetPage();
+  hydrateImgs();
+}
+function pickMap(title, cb) { actions(title, MAPS.map(([k, n]) => ({ label: n, fn: () => cb(k) }))); }
+
+/* ---------- project page content for CS projects ---------- */
+function csProjectHtml(p) {
+  const boards = itemsOf2(p.id, 'board').sort((a, b) => b.u - a.u), sheets = itemsOf2(p.id, 'sheet').sort((a, b) => b.u - a.u);
+  const ns = projNotes(p.id).sort((a, b) => b.u - a.u);
+  const who = (x) => x.by && personOf(x.by) ? ' · @' + esc(personOf(x.by).username) : '';
+  return `<div class="cs-actions">
+      <button type="button" data-newboard>${I('pencil', 22)}Board</button>
+      <button type="button" data-newsheet>${svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>', 22)}Utility sheet</button>
+      <button type="button" data-pnew>${I('doc', 22)}Note</button></div>
+    <p class="sec" style="margin:20px 0 4px">Boards</p>
+    ${boards.length ? boards.map((b) => `<button class="bcard" type="button" data-board="${b.id}"><span class="bthumb">${boardSvg(b, { uid: 't' + b.id })}</span><span class="nm"><b>${esc(b.title || 'Board')}</b><small>${esc(mapName(b.map))} · ${(b.tokens || []).length} players · ${esc(when(b.u))}${who(b)}</small></span></button>`).join('') : '<div class="empty" style="padding:14px 8px">No boards yet.</div>'}
+    <p class="sec" style="margin:20px 0 4px">Utility sheets</p>
+    ${sheets.length ? sheets.map((sh) => { const us = itemsOf2(p.id, 'util').filter((u) => u.sheet === sh.id);
+      return `<button class="bcard" type="button" data-sheet="${sh.id}"><span class="bthumb">${utilSvg(us[0] || { pid: p.id, map: sh.map, type: 'smoke' })}</span><span class="nm"><b>${esc(sh.title || 'Utility')}</b><small>${esc(mapName(sh.map))} · ${us.length} util${us.length === 1 ? '' : 's'}${who(sh)}</small></span></button>`; }).join('') : '<div class="empty" style="padding:14px 8px">No utility sheets yet.</div>'}
+    <p class="sec" style="margin:20px 0 0">Notes</p>
+    <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${who(n)}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty" style="padding:14px 8px">No notes yet.</div>'}</div>`;
+}
+function csProjectClick(t, p) {
+  if (t.closest('[data-newboard]')) return pickMap('New board — which map?', (map) => ask('Name the board', `${mapName(map)} – `, 'Create', (title) => {
+    const b = putItem({ pid: p.id, kind: 'board', id: 'b' + uid(), title, map, tokens: [], strokes: [], marks: [] }); refreshCs(); openBoard(p.id, b.id);
+  }));
+  if (t.closest('[data-newsheet]')) return pickMap('New utility sheet — which map?', (map) => ask('Name the sheet', `${mapName(map)} utility`, 'Create', (title) => {
+    const sh = putItem({ pid: p.id, kind: 'sheet', id: 'u' + uid(), title, map }); refreshCs(); openSheet(p.id, sh.id);
+  }));
+  const b = t.closest('[data-board]'); if (b) return openBoard(p.id, b.dataset.board);
+  const sh = t.closest('[data-sheet]'); if (sh) return openSheet(p.id, sh.dataset.sheet);
+  return false;
+}
+
+/* ---------- board page ---------- */
+let BOARD = null, BTOOL = 'move', BCOLOR = PEN_COLORS[1], BZOOM = 1, BUNDO = [], BDRAG = null;
+const TOOLS = [
+  ['move', 'Move', '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'],
+  ['t', 'T', null], ['ct', 'CT', null],
+  ['pen', 'Draw', '<path d="M4 20h4L19 9l-4-4L4 16z"/>'], ['arrow', 'Arrow', '<path d="M5 19L19 5M10 5h9v9"/>'],
+  ['smoke', 'Smoke', null], ['flash', 'Flash', null], ['molly', 'Molly', null], ['he', 'HE', null],
+  ['erase', 'Erase', '<path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/>']
+];
+const curBoard = () => BOARD && getItem(BOARD.pid, 'board', BOARD.id);
+function openBoard(pid, id) { BOARD = { pid, id }; BTOOL = 'move'; BZOOM = 1; BUNDO = []; layerPage('boardpage', renderBoardPage, boardClick); bindBoard(); }
+function renderBoardPage(pg) {
+  pg = pg || $('#boardpage'); const b = curBoard(); if (!pg) return; if (!b) { closeLayer('boardpage'); BOARD = null; return; }
+  const p = C.projects[b.pid];
+  const toolBtn = ([k, label, path]) => {
+    const g = path ? svg(path, 20) : k === 't' || k === 'ct' ? `<span class="avt" style="--s:22px;--c:${SIDE[k][1]}">${SIDE[k][0][0]}</span>` : `<svg width="22" height="22" viewBox="-50 -50 100 100">${markSvg(k, 0, 0, null, 1.05)}</svg>`;
+    return `<button type="button" data-tool="${k}" class="${BTOOL === k ? 'on' : ''}">${g}<span>${label}</span></button>`;
+  };
+  const st = pg.querySelector('.bwrap') ? [pg.querySelector('.bwrap').scrollLeft, pg.querySelector('.bwrap').scrollTop] : [0, 0];
+  pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-bback>${I('chevL', 20, 2.2)}<span>${esc(p ? p.name : 'Back')}</span></button>
+      <div style="display:flex"><button class="iconbtn" type="button" data-bundo aria-label="Undo" ${BUNDO.length ? '' : 'style="opacity:.35"'}>${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 22)}</button><button class="iconbtn" type="button" data-bmore aria-label="Board options">${I('more', 22)}</button></div></div>
+    <div class="scroll" style="padding-bottom:calc(var(--sb) + 24px)">
+      <div class="crumb">${esc(mapName(b.map))}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
+      <h1 class="h1" style="font-size:26px;margin:0 0 12px" data-btitle>${esc(b.title || 'Board')}</h1>
+      <div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b' })}</div>
+        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in">${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out">${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+      <div class="btools">${TOOLS.map(toolBtn).join('')}</div>
+      ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
+      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>
+    </div>`;
+  const w = pg.querySelector('.bwrap'); w.scrollLeft = st[0]; w.scrollTop = st[1];
+  w.querySelector('svg').style.touchAction = BTOOL === 'move' ? 'pan-x pan-y' : 'none';
+  hydrateImgs(pg);
+}
+function boardSave(b) { putItem(b); renderBoardPage(); }
+function boardSnap(b) { BUNDO.push(JSON.stringify({ tokens: b.tokens, strokes: b.strokes, marks: b.marks })); if (BUNDO.length > 60) BUNDO.shift(); }
+function boardClick(e) {
+  const t = e.target, b = curBoard(); if (!b) return;
+  if (t.closest('[data-bback]')) { BOARD = null; closeLayer('boardpage'); renderProjectPage(); return; }
+  const tool = t.closest('[data-tool]'); if (tool) { BTOOL = tool.dataset.tool; renderBoardPage(); return; }
+  const col = t.closest('[data-color]'); if (col) { BCOLOR = col.dataset.color; renderBoardPage(); return; }
+  const z = t.closest('[data-zoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.zoom) * 0.5)); renderBoardPage(); return; }
+  if (t.closest('[data-bundo]')) { const s = BUNDO.pop(); if (s) { Object.assign(b, JSON.parse(s)); boardSave(b); } return; }
+  if (t.closest('[data-btitle]')) return ask('Rename board', b.title, 'Save', (v) => { b.title = v; boardSave(b); });
+  if (t.closest('[data-bmore]')) return actions(b.title || 'Board', [
+    { label: mapImg(b.pid, b.map) ? 'Replace map image' : 'Set map image', icon: 'up', fn: () => setMapImage(b.pid, b.map) },
+    { label: 'Rename', icon: 'pencil', fn: () => ask('Rename board', b.title, 'Save', (v) => { b.title = v; boardSave(b); }) },
+    { label: 'Duplicate', icon: 'copy', fn: () => { const c = putItem(Object.assign(JSON.parse(JSON.stringify(b)), { id: 'b' + uid(), title: (b.title || 'Board') + ' (copy)' })); openBoard(c.pid, c.id); toast('Duplicated'); } },
+    { label: 'Clear drawings', icon: 'trash', fn: () => { boardSnap(b); b.strokes = []; boardSave(b); } },
+    { label: 'Delete board', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${b.title || 'Board'}”?`, 'It’s deleted for everyone in the project.', 'Delete board', () => { delItem(b); BOARD = null; closeLayer('boardpage'); renderProjectPage(); }) }
+  ]);
+}
+/* pointer handling on the board */
+function svgPt(svgEl, e) { const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svgEl.getScreenCTM().inverse()); return [Math.round(Math.max(0, Math.min(1000, q.x))), Math.round(Math.max(0, Math.min(1000, q.y)))]; }
+function bindBoard() {
+  const pg = $('#boardpage'); if (!pg || pg._bound) return; pg._bound = true;
+  pg.addEventListener('pointerdown', (e) => {
+    const svgEl = e.target.closest('.bwrap svg'); const b = curBoard(); if (!svgEl || !b) return;
+    const pt = svgPt(svgEl, e), hit = e.target.closest('[data-id]');
+    if (BTOOL === 'move') {
+      if (!hit || hit.dataset.k === 'stroke') return; // let the finger pan
+      e.preventDefault(); boardSnap(b);
+      const list = hit.dataset.k === 'token' ? b.tokens : b.marks, obj = list.find((o) => o.id === hit.dataset.id); if (!obj) return;
+      BDRAG = { svgEl, obj, el: hit, dx: obj.x - pt[0], dy: obj.y - pt[1], moved: false };
+      svgEl.setPointerCapture && svgEl.setPointerCapture(e.pointerId);
+      return;
+    }
+    e.preventDefault();
+    if (BTOOL === 'erase') {
+      if (!hit) return; boardSnap(b);
+      const id = hit.dataset.id; b.tokens = b.tokens.filter((o) => o.id !== id); b.marks = b.marks.filter((o) => o.id !== id); b.strokes = b.strokes.filter((o) => o.id !== id);
+      return boardSave(b);
+    }
+    if (BTOOL === 't' || BTOOL === 'ct') {
+      const used = b.tokens.filter((x) => x.side === BTOOL).map((x) => x.n), n = [1, 2, 3, 4, 5].find((k) => !used.includes(k));
+      if (!n) return toast(`All 5 ${SIDE[BTOOL][0]} players are on the map — drag them in Move`);
+      boardSnap(b); b.tokens.push({ id: 'p' + uid(), side: BTOOL, n, x: pt[0], y: pt[1] }); return boardSave(b);
+    }
+    if (UT[BTOOL]) { boardSnap(b); b.marks.push({ id: 'm' + uid(), type: BTOOL, x: pt[0], y: pt[1] }); return boardSave(b); }
+    if (BTOOL === 'pen' || BTOOL === 'arrow') {
+      boardSnap(b);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('fill', 'none'); path.setAttribute('stroke', BCOLOR); path.setAttribute('stroke-width', BTOOL === 'arrow' ? 7 : 6); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+      if (BTOOL === 'arrow') path.setAttribute('marker-end', `url(#ah${PEN_COLORS.indexOf(BCOLOR)}b)`);
+      svgEl.appendChild(path);
+      BDRAG = { svgEl, draw: true, pts: [pt], path };
+      svgEl.setPointerCapture && svgEl.setPointerCapture(e.pointerId);
+    }
+  });
+  pg.addEventListener('pointermove', (e) => {
+    if (!BDRAG) return; e.preventDefault();
+    const pt = svgPt(BDRAG.svgEl, e);
+    if (BDRAG.draw) {
+      const last = BDRAG.pts[BDRAG.pts.length - 1];
+      if (BTOOL === 'arrow') BDRAG.pts = [BDRAG.pts[0], pt];
+      else if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 5) BDRAG.pts.push(pt);
+      BDRAG.path.setAttribute('d', pathD(BDRAG.pts));
+    } else {
+      BDRAG.obj.x = Math.max(0, Math.min(1000, pt[0] + BDRAG.dx)); BDRAG.obj.y = Math.max(0, Math.min(1000, pt[1] + BDRAG.dy)); BDRAG.moved = true;
+      BDRAG.el.setAttribute('transform', `translate(${BDRAG.obj.x} ${BDRAG.obj.y})`);
+    }
+  });
+  const end = () => {
+    if (!BDRAG) return; const d = BDRAG, b = curBoard(); BDRAG = null; if (!b) return;
+    if (d.draw) {
+      if (d.pts.length < 2 || (BTOOL === 'arrow' && Math.hypot(d.pts[1][0] - d.pts[0][0], d.pts[1][1] - d.pts[0][1]) < 15)) { BUNDO.pop(); d.path.remove(); return; }
+      b.strokes.push({ id: 's' + uid(), tool: BTOOL, color: BCOLOR, pts: d.pts });
+    } else if (!d.moved) { BUNDO.pop(); return; }
+    boardSave(b);
+  };
+  pg.addEventListener('pointerup', end); pg.addEventListener('pointercancel', end);
+}
+
+/* ---------- utility sheet page ---------- */
+let SHEET = null, UFILTER = 'all';
+const curSheet = () => SHEET && getItem(SHEET.pid, 'sheet', SHEET.id);
+function openSheet(pid, id) { SHEET = { pid, id }; UFILTER = 'all'; layerPage('sheetpage', renderSheetPage, sheetClick); }
+function renderSheetPage(pg) {
+  pg = pg || $('#sheetpage'); const sh = curSheet(); if (!pg) return; if (!sh) { closeLayer('sheetpage'); SHEET = null; return; }
+  const p = C.projects[sh.pid];
+  const all = itemsOf2(sh.pid, 'util').filter((u) => u.sheet === sh.id).sort((a, b) => (a.type > b.type ? 1 : a.type < b.type ? -1 : 0) || (a.title || '').localeCompare(b.title || ''));
+  const list = UFILTER === 'all' ? all : all.filter((u) => u.type === UFILTER);
+  const st = pg.querySelector('.scroll') ? pg.querySelector('.scroll').scrollTop : 0;
+  pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-sback>${I('chevL', 20, 2.2)}<span>${esc(p ? p.name : 'Back')}</span></button>
+      <button class="iconbtn" type="button" data-smore aria-label="Sheet options">${I('more', 22)}</button></div>
+    <div class="scroll"><div class="crumb">${esc(mapName(sh.map))} <i>·</i> utility sheet</div>
+      <h1 class="h1" style="font-size:26px;margin:0 0 14px">${esc(sh.title || 'Utility')}</h1>
+      <div class="chips" style="margin-bottom:12px">${[['all', 'All', null]].concat(Object.entries(UT).map(([k, v]) => [k, v[0] + (k === 'he' ? '' : 's'), v[1]])).map(([k, l, c]) => `<button type="button" class="chip${UFILTER === k ? ' on' : ''}" data-filter="${k}">${c ? `<i class="dot" style="background:${c}"></i>` : ''}${l} <span class="muted">${k === 'all' ? all.length : all.filter((u) => u.type === k).length}</span></button>`).join('')}</div>
+      <button class="btn-primary" type="button" data-addutil style="margin-bottom:10px">+ Add util</button>
+      ${list.length ? list.map((u) => `<button class="bcard" type="button" data-util="${u.id}"><span class="bthumb">${utilSvg(u)}</span><span class="nm"><b>${esc(u.title || UT[u.type][0])}</b>
+        <small><i class="dot" style="background:${UT[u.type][1]}"></i> ${UT[u.type][0]} · ${SIDE[u.side || 't'][0]}${u.img ? ' · with lineup' : ''}${u.text ? ' · ' + esc(u.text.split('\n')[0].slice(0, 60)) : ''}</small></span></button>`).join('')
+        : `<div class="empty">${all.length ? 'Nothing of this type yet.' : 'No utility yet. Add smokes, flashes, mollies and HEs with where they land and how to throw them.'}</div>`}
+    </div>`;
+  pg.querySelector('.scroll').scrollTop = st;
+  hydrateImgs(pg);
+}
+function sheetClick(e) {
+  const t = e.target, sh = curSheet(); if (!sh) return;
+  if (t.closest('[data-sback]')) { SHEET = null; closeLayer('sheetpage'); renderProjectPage(); return; }
+  const f = t.closest('[data-filter]'); if (f) { UFILTER = f.dataset.filter; renderSheetPage(); return; }
+  if (t.closest('[data-addutil]')) return openUtil(sh.pid, sh.id, null);
+  const u = t.closest('[data-util]'); if (u) return openUtil(sh.pid, sh.id, u.dataset.util);
+  if (t.closest('[data-smore]')) return actions(sh.title || 'Utility', [
+    { label: mapImg(sh.pid, sh.map) ? 'Replace map image' : 'Set map image', icon: 'up', fn: () => setMapImage(sh.pid, sh.map) },
+    { label: 'Rename', icon: 'pencil', fn: () => ask('Rename sheet', sh.title, 'Save', (v) => { sh.title = v; putItem(sh); refreshCs(); }) },
+    { label: 'Delete sheet', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${sh.title}”?`, 'Its utility and lineup screenshots are deleted for everyone in the project.', 'Delete sheet', () => {
+      for (const u of itemsOf2(sh.pid, 'util').filter((x) => x.sheet === sh.id)) { if (u.img && getItem(sh.pid, 'img', u.img)) delItem(getItem(sh.pid, 'img', u.img)); delItem(u); }
+      delItem(sh); SHEET = null; closeLayer('sheetpage'); renderProjectPage();
+    }) }
+  ]);
+}
+
+/* ---------- add / edit one util ---------- */
+let UDRAFT = null, UMODE = 'land';
+function openUtil(pid, sheetId, id) {
+  const sh = getItem(pid, 'sheet', sheetId), ex = id && getItem(pid, 'util', id);
+  UDRAFT = ex ? JSON.parse(JSON.stringify(ex)) : { pid, kind: 'util', id: 'x' + uid(), sheet: sheetId, map: sh.map, title: '', type: 'smoke', side: 't', land: null, from: null, text: '', img: null, _new: true };
+  UDRAFT._orig = JSON.stringify(itemData(UDRAFT));
+  UMODE = UDRAFT.land ? 'from' : 'land';
+  layerPage('utilpage', renderUtilPage, utilClick); bindUtil();
+}
+function renderUtilPage(pg) {
+  pg = pg || $('#utilpage'); const u = UDRAFT; if (!pg || !u) return;
+  const ta = pg.querySelector('[data-utext]'), ti = pg.querySelector('[data-utitle]');
+  if (ta) u.text = ta.value; if (ti) u.title = ti.value;
+  pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-uback>${I('chevL', 20, 2.2)}<span>Cancel</span></button>
+      <div style="display:flex;align-items:center">${u._new ? '' : `<button class="iconbtn" type="button" data-udel aria-label="Delete">${I('trash', 20)}</button>`}<button class="btn" type="button" data-usave style="font-weight:700">Save</button></div></div>
+    <div class="scroll">
+      <div class="crumb">${esc(mapName(u.map))} <i>·</i> ${u._new ? 'new util' : 'edit util'}</div>
+      <div class="chips" style="margin:4px 0 10px">${Object.entries(UT).map(([k, v]) => `<button type="button" class="chip${u.type === k ? ' on' : ''}" data-utype="${k}"><i class="dot" style="background:${v[1]}"></i>${v[0]}</button>`).join('')}
+        <span style="width:8px"></span>${Object.entries(SIDE).map(([k, v]) => `<button type="button" class="chip${u.side === k ? ' on' : ''}" data-uside="${k}"><i class="dot" style="background:${v[1]}"></i>${v[0]}</button>`).join('')}</div>
+      <label class="field"><span>Name</span><input type="text" data-utitle placeholder="e.g. Window smoke from T spawn" maxlength="80"></label>
+      <div class="chips" style="margin:12px 0 8px"><button type="button" class="chip${UMODE === 'land' ? ' on' : ''}" data-umode="land">${svg('<circle cx="12" cy="12" r="7"/>', 15, 2)} Lands here</button><button type="button" class="chip${UMODE === 'from' ? ' on' : ''}" data-umode="from"><i class="dot" style="background:${SIDE[u.side][1]}"></i> Thrown from</button></div>
+      <div class="bstage"><div class="bwrap" style="--z:${BZOOM}" data-umap>${utilSvg(u, { interactive: true, big: true })}</div>
+        <div class="zoom"><button type="button" data-uzoom="1" aria-label="Zoom in">${I('plus', 18, 2.2)}</button><button type="button" data-uzoom="-1" aria-label="Zoom out">${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+      <p class="p" style="margin:6px 0 14px">${UMODE === 'land' ? 'Tap where the ' + UT[u.type][0].toLowerCase() + ' lands.' : 'Tap where you stand to throw it.'}${mapImg(u.pid, u.map) ? '' : ' Tip: set a map image on the sheet (•••).'}</p>
+      <label class="field"><span>How to throw it</span><textarea data-utext rows="3" placeholder="e.g. Stand in the corner, aim at the antenna tip, jump-throw" style="border:0;outline:none;background:none;resize:none;font-size:16px;padding:0;color:var(--text);font-family:inherit;line-height:1.4"></textarea></label>
+      <div style="height:12px"></div>
+      ${u.img ? `<div style="position:relative"><img class="shot" data-img="${u.img}" data-uview alt="Lineup screenshot"><button class="chip" type="button" data-uimgdel style="position:absolute;right:8px;top:8px;background:rgba(9,12,19,.8)">Remove</button></div>
+        <button class="btn" type="button" data-uimg style="width:100%;justify-content:center">Replace screenshot</button>`
+        : `<button class="btn-ghost" type="button" data-uimg>${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>', 20)} &nbsp;Attach lineup screenshot</button>`}
+      <div style="height:30px"></div>
+    </div>`;
+  pg.querySelector('[data-utitle]').value = u.title || ''; pg.querySelector('[data-utext]').value = u.text || '';
+  pg.querySelector('.bwrap svg').style.touchAction = BZOOM > 1 ? 'pan-x pan-y' : 'manipulation';
+  hydrateImgs(pg);
+}
+function utilClose(discard) {
+  if (discard && UDRAFT && UDRAFT.img && UDRAFT.img !== JSON.parse(UDRAFT._orig).img && getItem(UDRAFT.pid, 'img', UDRAFT.img)) delItem(getItem(UDRAFT.pid, 'img', UDRAFT.img));
+  UDRAFT = null; closeLayer('utilpage'); renderSheetPage(); renderProjectPage(); }
+function utilClick(e) {
+  const t = e.target, u = UDRAFT; if (!u) return;
+  const pg = $('#utilpage'); u.title = pg.querySelector('[data-utitle]').value; u.text = pg.querySelector('[data-utext]').value;
+  const dirty = () => JSON.stringify(itemData(Object.assign({}, u, { _orig: undefined, _new: undefined }))) !== JSON.stringify(Object.assign(JSON.parse(u._orig), { _orig: undefined, _new: undefined }));
+  if (t.closest('[data-uback]')) { if (!dirty() || (u._new && !u.land && !u.title && !u.text && !u.img)) return utilClose(true); return actions('Discard changes?', [{ label: 'Discard', icon: 'trash', danger: true, fn: () => utilClose(true) }, { label: 'Keep editing', fn: () => {} }]); }
+  const ty = t.closest('[data-utype]'); if (ty) { u.type = ty.dataset.utype; return renderUtilPage(); }
+  const sd = t.closest('[data-uside]'); if (sd) { u.side = sd.dataset.uside; return renderUtilPage(); }
+  const md = t.closest('[data-umode]'); if (md) { UMODE = md.dataset.umode; return renderUtilPage(); }
+  const z = t.closest('[data-uzoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.uzoom) * 0.5)); return renderUtilPage(); }
+  if (t.closest('[data-uimg]')) return pickFile(async (file) => { try { const old = u.img; u.img = await addImage(u.pid, file, 1600); if (old && old !== JSON.parse(u._orig).img && getItem(u.pid, 'img', old)) delItem(getItem(u.pid, 'img', old)); renderUtilPage(); } catch (err) { toast('Could not read that picture'); } });
+  if (t.closest('[data-uimgdel]')) { u.img = null; return renderUtilPage(); }
+  if (t.closest('[data-uview]')) return viewImage(u.img);
+  if (t.closest('[data-udel]')) return confirmSheet(`Delete “${u.title || UT[u.type][0]}”?`, 'It’s deleted for everyone in the project.', 'Delete util', () => { const ex = getItem(u.pid, 'util', u.id); if (ex) { if (ex.img && getItem(u.pid, 'img', ex.img)) delItem(getItem(u.pid, 'img', ex.img)); delItem(ex); } utilClose(); });
+  if (t.closest('[data-usave]')) {
+    if (!u.land) return toast('Tap the map where it lands first');
+    const orig = JSON.parse(u._orig);
+    if (orig.img && orig.img !== u.img && getItem(u.pid, 'img', orig.img)) delItem(getItem(u.pid, 'img', orig.img)); // replaced or removed screenshot
+    const save = Object.assign({}, u); delete save._orig; delete save._new; save.title = (save.title || '').trim();
+    putItem(save); toast(u._new ? 'Util added' : 'Saved'); utilClose();
+  }
+}
+function bindUtil() {
+  const pg = $('#utilpage'); if (!pg || pg._bound) return; pg._bound = true;
+  pg.addEventListener('click', (e) => {
+    const svgEl = e.target.closest('[data-umap] svg'); if (!svgEl || !UDRAFT) return;
+    const pt = svgPt(svgEl, e);
+    if (UMODE === 'land') { UDRAFT.land = pt; if (!UDRAFT.from) UMODE = 'from'; } else UDRAFT.from = pt;
+    renderUtilPage();
+  });
+}
+function viewImage(id) {
+  const v = frag(`<div class="viewer" role="dialog" aria-label="Screenshot"><img data-img="${id}" alt=""><button class="iconbtn" type="button" style="position:absolute;top:calc(var(--st) + 4px);right:8px;color:#fff" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2)}</button></div>`);
+  $('#app').appendChild(v); hydrateImgs(v); v.addEventListener('click', () => v.remove());
+}
+
+/* ---------- new project: pick a type ---------- */
+function newProjectSheet() {
+  let type = 'general';
+  const { L, close } = sheet(`<p class="sh-t">New project</p>
+    <label class="field"><span>Name</span><input type="text" maxlength="80" placeholder="e.g. Summer trip" enterkeyhint="done"></label>
+    <p class="sec" style="margin:16px 4px 8px">Type</p>
+    <div class="types">
+      <button type="button" class="typecard on" data-type="general"><span class="ic">${I('doc', 20)}</span><span><b>General</b><small>Shared notes for anything.</small></span></button>
+      <button type="button" class="typecard" data-type="cs"><span class="ic" style="color:var(--amber)">${svg('<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', 20)}</span><span><b>Counter-Strike</b><small>Map boards, utility sheets and notes for your team.</small></span></button>
+    </div>
+    <div style="height:14px"></div><button class="btn-primary" type="button" data-ok>Create</button>`);
+  const inp = $('input', L); inp.focus();
+  L.addEventListener('click', (e) => {
+    const tc = e.target.closest('[data-type]'); if (tc) { type = tc.dataset.type; $$('.typecard', L).forEach((x) => x.classList.toggle('on', x === tc)); if (type === 'cs' && !inp.value) inp.placeholder = 'e.g. CS team'; }
+    if (e.target.closest('[data-ok]')) { const n = inp.value.trim(); if (!n) { inp.focus(); return; } close(); createProject(n, type); }
+  });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); L.querySelector('[data-ok]').click(); } });
 }
 
 /* =========================================================

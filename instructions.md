@@ -46,6 +46,14 @@ Read it before changing anything, and update it when a decision changes.
 - **Shared notes** use the normal note page and editor (crumb shows the project, "Edited … by @user"). They sync every ~1 s after an edit, on open/foreground, and every 20 s while Common, a project or a shared note is open. Newer edit wins, like personal sync. Deleting a shared note deletes it for everyone (with Undo).
 - **Links**: `[[Project/Note title]]` from days (or notes) opens the shared note; a missing one is created in that project. The `[[` picker lists shared notes as "Project / Title". Renaming a shared note or a project rewrites those links in your own days and notes.
 
+### Counter-Strike projects (`projects.type = 'cs'`)
+- Chosen when creating a project ("General" or "Counter-Strike"). The project page gets three buttons — **Board**, **Utility sheet**, **Note** — and lists boards (with thumbnails), utility sheets and notes.
+- Maps (asked when creating a board or sheet): Inferno, Mirage, Ancient, Anubis, Dust II, Cache, Nuke, Cobblestone (`MAPS`).
+- **Map images**: Valve's overviews are copyrighted, so the app ships none. Per project and map, someone uploads a screenshot once (••• → Set map image); every board and util on that map uses it. Without one, a neutral grid with the map name is shown.
+- **Board**: square map (0–1000 coordinates), zoom +/− (pan by swiping when zoomed). Tools: Move (drag players/utility), T / CT (tap places the next free player 1–5), Draw (freehand, 5 colours), Arrow, Smoke / Flash / Molly / HE stamps, Erase; Undo (session). ••• → map image, rename, duplicate, clear drawings, delete.
+- **Utility sheet**: list of utils with filter chips (All / Smokes / Flashes / Mollies / HE). **+ Add util** opens the editor: type, side, name, a smaller map where you tap where it **lands** and where it's **thrown from** (dashed trajectory), "How to throw it" text, and a **lineup screenshot** (resized to 1600 px; tap to view full screen). Save / Cancel (asks before discarding), delete.
+- Storage: everything is `project_items` (`board`, `sheet`, `util`, `map`, `img`), same member-only rules and sync as shared notes. Pictures (`img`, JPEG data URL) are cached on the phone in IndexedDB (`pa-images`), not localStorage; pushed one per request.
+
 ### Editor (shared by day notes and notes)
 Block-based, Notion-style. Every line is a block. The block you're in shows its raw inline markdown; all other blocks are rendered.
 
@@ -124,7 +132,7 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - Not encrypted end-to-end (yet): the project owner can see rows in the Supabase dashboard. Possible later: passphrase-based AES-GCM on the device.
 
 ### Common data (Supabase, `supabase-common.sql`)
-- `profiles (id = user, username unique, avatar)`, `projects (id, name, owner, invite_code)`, `project_members (project_id, user_id)`, `project_items (project_id, kind, id, data jsonb, deleted, updated_by, updated_at)` — `kind` is `'note'` now; photos / strats can be new kinds later.
+- `profiles (id = user, username unique, avatar)`, `projects (id, name, owner, invite_code, type)` (`type` added by `supabase-cs.sql`), `project_members (project_id, user_id)`, `project_items (project_id, kind, id, data jsonb, deleted, updated_by, updated_at)` — `kind` is `'note'` now; photos / strats can be new kinds later.
 - Rules: projects + items only for members (`is_member()`); joining only via `join_project(code)`; owner deletes, anyone leaves; members can rename (only the `name` column is updatable); profiles visible to yourself and people you share a project with (`shares_project()`).
 - Client cache in localStorage `pa.common` (projects, members, people, notes keyed `projectId/noteId`, sync bookkeeping per project). Shared note ids in the page stack (`NAV`) are `'s:' + projectId/noteId`; `getNote()` resolves both kinds.
 
@@ -164,7 +172,7 @@ Text inputs are ≥16px so iOS doesn't zoom.
 
 ### Next for Common / notes
 - **Photos** in notes (personal and shared): resize on the phone (~1600 px JPEG), upload to Supabase Storage (bucket per user / per project with the same member rules), insert as `![](…)` block. Free plan has 1 GB storage — resize keeps that far away.
-- **CS strat planner** (project type for the CS team): map board with draggable player tokens (5 per side), utility markers (smoke / flash / molly / HE) and arrows, several steps per strat (setup → execute → post-plant), roles per player, saved as a `kind: 'strat'` project item so it syncs like notes. Use self-drawn simplified map layouts or uploaded screenshots (Valve's radar images are copyrighted). Stats like Leetify / scope.gg only if they offer an API for it; demo parsing would be a separate, much bigger project.
+- **CS, next ideas**: steps per board (setup → execute → post-plant, swipe through), place utils from a sheet onto a board, roles per player (entry, support, lurk, AWP, IGL) and a strat card that ties board + roles + calls + utils together, default CT setups per site, anti-strat notes per opponent, buy / economy rules, nade-practice checklist. Stats like Leetify / scope.gg only if they offer an API; demo parsing would be a separate, much bigger project.
 - Mentions: `@username` on a to-do shows it in that person's week.
 - Realtime (Supabase Realtime) instead of 20 s polling.
 
