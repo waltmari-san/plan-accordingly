@@ -141,6 +141,8 @@ html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none
 .tx a.ext{color:var(--accent-soft);text-decoration:underline;text-decoration-color:var(--accent-line);text-underline-offset:3px}
 .tx a.nl{color:var(--accent-soft);background:var(--accent-bg);border-radius:6px;padding:1px 6px 1px 5px;font-weight:500;text-decoration:none;box-decoration-break:clone;-webkit-box-decoration-break:clone;cursor:pointer}
 .tx a.nl::before{content:'↗ ';font-size:.85em;color:var(--accent)}
+.tx a.nl.sht::before{content:'◎ ';color:var(--accent)}
+.tx a.nl.utl::before{content:'';display:inline-block;width:8px;height:8px;border-radius:999px;background:var(--uc);margin-right:6px;vertical-align:1px}
 .tx a.nl.miss{color:var(--muted);background:none;border:1px dashed var(--line2)}
 .tx a.nl.miss::before{content:'+ ';color:var(--muted)}
 
@@ -266,6 +268,31 @@ html.kb .pop{bottom:60px}
 .chip.on{background:var(--accent-bg);color:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-line)}
 .dot{width:9px;height:9px;border-radius:999px;display:inline-block;flex:none;vertical-align:middle}
 .shot{width:100%;border-radius:12px;display:block;min-height:60px;background:var(--surface)}
+/* cs: board directory (map → T / CT), board phases, strat note, util screenshots side by side */
+.tr .ic.th{width:44px;height:44px;padding:0;overflow:hidden;background:#0B0F18;margin:4px 0}
+.tr .ic.th svg{width:100%;height:100%;display:block}
+.tr.add .nm b{color:var(--accent);font-weight:600}
+.tr.add .ic{color:var(--accent);background:none;border:1.5px dashed var(--line2)}
+.phases{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.phases .chip .dot{width:6px;height:6px;background:var(--teal)}
+.parr{position:absolute;top:50%;transform:translateY(-50%);width:26px;height:72px;border:0;background:rgba(15,20,32,.88);color:var(--text);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 0 0 1px var(--line2);padding:0}
+.parr.l{left:-20px;border-radius:0 12px 12px 0}
+.parr.r{right:-20px;border-radius:12px 0 0 12px}
+.parr:disabled{opacity:.2}
+.plabel{position:absolute;left:10px;top:10px;padding:5px 10px;border-radius:999px;background:rgba(15,20,32,.85);font-size:12px;font-weight:600;color:var(--accent-soft);pointer-events:none}
+.bnote{margin-top:2px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shotc{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--surface);min-width:0}
+.shotc.add{width:100%;border:1.5px dashed var(--line2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--accent);padding:8px;text-align:center}
+.shotc.add b{font-size:14px;font-weight:600;color:var(--text)}
+.shotc.add small{font-size:11.5px;color:var(--muted)}
+.shotb{border:0;padding:0;margin:0;width:100%;height:100%;display:block;background:none}
+.shotb img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s}
+.shotb img.ok{opacity:1}
+.shotl{position:absolute;left:8px;bottom:8px;padding:3px 9px;border-radius:999px;background:rgba(9,12,19,.82);font-size:12px;font-weight:600;pointer-events:none}
+.shota{position:absolute;right:6px;top:6px;display:flex;gap:6px}
+.shota button{width:32px;height:32px;border-radius:999px;border:0;background:rgba(9,12,19,.82);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0}
+.viewer .vcap{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 18px);text-align:center;color:#fff;font-size:14px;font-weight:600;pointer-events:none}
 .viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain}
 .types{display:flex;flex-direction:column;gap:8px}
@@ -513,7 +540,7 @@ function inl(s, base = 0) {
     if (m[1] != null) out += `<code><span data-r="${base + i + 1}">${esc(m[1])}</span></code>`;
     else if (m[2] != null) out += `<b>${inl(m[2], base + i + 2)}</b>`;
     else if (m[3] != null) out += `<s>${inl(m[3], base + i + 2)}</s>`;
-    else if (m[4] != null) { const t = m[4].trim(), f = findLink(t); out += `<a class="nl${f && !f.missing ? '' : ' miss'}" data-note="${esc(t)}"><span data-r="${base + i + 2}">${esc(m[4])}</span></a>`; }
+    else if (m[4] != null) { const t = m[4].trim(), f = findLink(t); out += `<a class="nl${f && f.util ? ' utl' : f && f.sheet ? ' sht' : f && !f.missing ? '' : ' miss'}"${f && f.util ? ` style="--uc:${UT[f.util.type][1]}"` : ''} data-note="${esc(t)}">${(() => { const k = f && f.util ? m[4].lastIndexOf('/') + 1 : 0; return `<span data-r="${base + i + 2 + k}">${esc(m[4].slice(k))}</span>`; })()}</a>`; } /* util links show just the util's name */
     else if (m[5] != null) out += `<a class="ext" href="${esc(safeUrl(m[6]))}" target="_blank" rel="noopener">${inl(m[5], base + i + 1)}</a>`;
     else if (m[7] != null) out += `<i>${inl(m[7], base + i + 1)}</i>`;
     else if (m[8] != null) out += `<i>${inl(m[8], base + i + 1)}</i>`;
@@ -844,7 +871,12 @@ function slashMenu(ed, b, q, clear) {
 function notePicker(ed, b, q) {
   const ql = q.trim().toLowerCase();
   const all = Object.values(S.notes).filter((n) => n.title.trim()).map((n) => ({ title: n.title.trim(), ins: n.title.trim(), sub: folderPath(n.folder).join(' / '), u: n.u, gl: I('doc', 16) }))
-    .concat(Object.values(C.notes).filter((n) => n.title.trim() && C.projects[n.pid]).map((n) => ({ title: C.projects[n.pid].name + ' / ' + n.title.trim(), ins: C.projects[n.pid].name + '/' + n.title.trim(), sub: 'shared', u: n.u, gl: I('common', 16) })));
+    .concat(Object.values(C.notes).filter((n) => n.title.trim() && C.projects[n.pid]).map((n) => ({ title: C.projects[n.pid].name + ' / ' + n.title.trim(), ins: C.projects[n.pid].name + '/' + n.title.trim(), sub: 'shared', u: n.u, gl: I('common', 16) })))
+    .concat(Object.values(C.items || {}).filter((x) => x.kind === 'sheet' && (x.title || '').trim() && C.projects[x.pid]).map((x) => ({ title: C.projects[x.pid].name + ' / ' + x.title.trim(), ins: C.projects[x.pid].name + '/' + x.title.trim(), sub: 'utility sheet · ' + mapName(x.map), u: x.u, gl: svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>', 16) })))
+    .concat(Object.values(C.items || {}).filter((x) => x.kind === 'util' && (x.title || '').trim() && C.projects[x.pid] && getItem(x.pid, 'sheet', x.sheet) && (getItem(x.pid, 'sheet', x.sheet).title || '').trim()).map((x) => {
+      const path = C.projects[x.pid].name + '/' + getItem(x.pid, 'sheet', x.sheet).title.trim() + '/' + x.title.trim();
+      return { title: path.split('/').join(' / '), ins: path, sub: UT[x.type][0] + ' · ' + SIDE[x.side || 't'][0] + ' · ' + mapName(x.map), u: x.u, gl: `<svg width="16" height="16" viewBox="-50 -50 100 100">${markSvg(x.type, 0, 0, null, 1.05)}</svg>` };
+    }));
   const hits = all.filter((n) => !ql || n.title.toLowerCase().includes(ql) || n.ins.toLowerCase().includes(ql))
     .sort((a, c) => (a.title.toLowerCase().startsWith(ql) ? 0 : 1) - (c.title.toLowerCase().startsWith(ql) ? 0 : 1) || c.u - a.u).slice(0, 8);
   const insert = (title) => {
@@ -1309,6 +1341,8 @@ let NAV = [], noteEd = null;
 function openNote(id, focusTitle) { closePop(); NAV.push(id); showNotePage(focusTitle); }
 function openNoteLink(title) {
   const f = findLink(title);
+  if (f && f.util) { closePop(); if (document.activeElement) document.activeElement.blur(); openSheet(f.util.pid, f.util.sheet); return openUtil(f.util.pid, f.util.sheet, f.util.id); }
+  if (f && f.sheet) { closePop(); if (document.activeElement) document.activeElement.blur(); return openSheet(f.sheet.pid, f.sheet.id); }
   if (f && !f.missing) return openNote(f.id);
   if (f && f.missing) { const n = newShared(f.p.id, f.title); toast(`Created “${f.title}” in ${f.p.name}`); return openNote('s:' + sharedKey(n)); }
   const n = createNote(null, title.trim()); toast(`Created “${n.title}”`); renderTree();
@@ -1748,7 +1782,8 @@ const sharedData = (n) => ({ title: n.title || '', md: n.md || '', c: n.c || 0, 
 const firstLine = (md) => plain((md || '').split('\n').find((l) => l.trim()) || '').replace(/^[#>\-*\s\[\]x]+/, '').slice(0, 80);
 const lastEdit = (p) => Math.max(Date.parse(p.updated_at) || 0, ...projNotes(p.id).map((n) => n.u || 0));
 
-/* [[Title]] → personal note; [[Project/Title]] → shared note in that project */
+/* [[Title]] → personal note; [[Project/Title]] → shared note in that project, else a utility sheet with that title;
+   [[Project/Sheet/Util]] → one util in that sheet */
 function findLink(t) {
   t = String(t).trim();
   const own = noteByTitle(t); if (own) return { id: own.id };
@@ -1757,7 +1792,16 @@ function findLink(t) {
   const p = Object.values(C.projects).find((x) => x.name.trim().toLowerCase() === pn); if (!p) return null;
   let best = null;
   for (const n of Object.values(C.notes)) if (n.pid === p.id && n.title.trim().toLowerCase() === ntl && (!best || n.u > best.u)) best = n;
-  return best ? { id: 's:' + sharedKey(best) } : { missing: true, p, title: nt };
+  if (best) return { id: 's:' + sharedKey(best) };
+  const sheets = itemsOf2(p.id, 'sheet');
+  const sh = sheets.find((x) => (x.title || '').trim().toLowerCase() === ntl); if (sh) return { sheet: sh }; // [[Project/Utility sheet]]
+  for (const x of sheets) { // [[Project/Utility sheet/Util name]]
+    const st = (x.title || '').trim().toLowerCase(); if (!st || !ntl.startsWith(st + '/')) continue;
+    const un = ntl.slice(st.length + 1).trim();
+    const u = itemsOf2(p.id, 'util').filter((y) => y.sheet === x.id && (y.title || '').trim().toLowerCase() === un).sort((a, b) => b.u - a.u)[0];
+    if (u) return { util: u };
+  }
+  return { missing: true, p, title: nt };
 }
 function newShared(pid, title = '') {
   const now = Date.now(), n = { id: 'n' + uid(), pid, title, md: '', c: now, u: now, by: AUTH && AUTH.user.id };
@@ -1949,7 +1993,7 @@ function openProject(pid) {
 }
 function closeProject() {
   for (const id of ['utilpage', 'sheetpage', 'boardpage']) closeLayer(id);
-  BOARD = null; SHEET = null; UDRAFT = null;
+  BOARD = null; BNOTE = null; SHEET = null; UDRAFT = null;
   const pg = $('#projpage'); PROJ = null; if (!pg) return;
   pg.id = ''; pg.classList.remove('in'); setTimeout(() => pg.remove(), 320); renderCommon();
 }
@@ -2056,9 +2100,11 @@ function profileSheet() {
 /* =========================================================
    COUNTER-STRIKE projects (project.type = 'cs')
    Items in project_items besides notes:
-     board  {title, map, tokens:[{id,side,n,x,y}], strokes:[{id,tool,color,pts}], marks:[{id,type,x,y}]}
+     board  {title, map, side:'t'|'ct'|undefined, md,            — md = strat note (markdown) under the board
+             tokens:[{id,side,n,x,y}], strokes:[{id,tool,color,pts}], marks:[{id,type,x,y}],   — early round (kept at the top level, so older boards just work)
+             mid:{tokens,strokes,marks}, late:{tokens,strokes,marks}}                         — mid / late round, added when first drawn on
      sheet  {title, map}                         — a utility sheet
-     util   {sheet, map, title, type, side, land:[x,y], from:[x,y]|null, text, img}
+     util   {sheet, map, title, type, side, land:[x,y], from:[x,y]|null, text, img, img2}   — img = lineup, img2 = position screenshot
      map    id = map key, {img}                  — the project's background image for that map
      img    {src} (JPEG data URL)                — cached on the phone in IndexedDB, not localStorage
    Coordinates are 0…1000 on a square map.
@@ -2155,8 +2201,8 @@ async function fetchMissingImgs() {
   const want = {};
   for (const it of Object.values(C.items)) {
     if (!C.projects[it.pid]) continue;
-    const id = it.kind === 'img' ? it.id : (it.kind === 'map' || it.kind === 'util') ? it.img : null;
-    if (id && !IMG_MEM[id]) (want[it.pid] = want[it.pid] || new Set()).add(id);
+    const ids = it.kind === 'img' ? [it.id] : it.kind === 'map' ? [it.img] : it.kind === 'util' ? [it.img, it.img2] : [];
+    for (const id of ids) if (id && !IMG_MEM[id]) (want[it.pid] = want[it.pid] || new Set()).add(id);
   }
   for (const [pid, set] of Object.entries(want)) {
     const ids = [];
@@ -2208,13 +2254,14 @@ function mapBg(pid, map, interactive) {
     (interactive ? `<text x="500" y="545" text-anchor="middle" font-size="30" fill="#4A556B" font-family="Inter,system-ui,sans-serif">No map image yet — ••• → Set map image</text>` : '');
 }
 function boardSvg(b, opts = {}) {
+  const ph = phaseOf(b, opts.phase || 0);
   const defs = `<defs>${PEN_COLORS.map((c, i) => `<marker id="ah${i}${opts.uid || ''}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;
-  const strokes = (b.strokes || []).map((s) => {
+  const strokes = (ph.strokes || []).map((s) => {
     const ci = Math.max(0, PEN_COLORS.indexOf(s.color));
     return `<path data-id="${s.id}" data-k="stroke" d="${pathD(s.pts)}" fill="none" stroke="${s.color}" stroke-width="${s.tool === 'arrow' ? 7 : 6}" stroke-linecap="round" stroke-linejoin="round"${s.tool === 'arrow' ? ` marker-end="url(#ah${ci}${opts.uid || ''})"` : ''}/>` +
       (opts.interactive ? `<path data-id="${s.id}" data-k="stroke" d="${pathD(s.pts)}" fill="none" stroke="transparent" stroke-width="34" stroke-linecap="round"/>` : '');
   }).join('');
-  return `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">${defs}${mapBg(b.pid, b.map, opts.interactive)}${strokes}${(b.marks || []).map((m) => markSvg(m.type, m.x, m.y, m.id)).join('')}${(b.tokens || []).map((t) => tokenSvg(t)).join('')}</svg>`;
+  return `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">${defs}${mapBg(b.pid, b.map, opts.interactive)}${strokes}${(ph.marks || []).map((m) => markSvg(m.type, m.x, m.y, m.id)).join('')}${(ph.tokens || []).map((t) => tokenSvg(t)).join('')}</svg>`;
 }
 function utilSvg(u, opts = {}) {
   let s = `<svg viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg">${mapBg(u.pid, u.map, opts.interactive)}`;
@@ -2242,26 +2289,59 @@ function refreshCs() {
 function pickMap(title, cb) { actions(title, MAPS.map(([k, n]) => ({ label: n, fn: () => cb(k) }))); }
 
 /* ---------- project page content for CS projects ---------- */
+/* Boards live in a directory: one folder per map, each with a T and a CT folder. Open/closed state is per device. */
+const CSO = readJson('pa.csopen') || {};
+function csToggle(k, v) { if (v === undefined ? !CSO[k] : v) CSO[k] = 1; else delete CSO[k]; try { localStorage.setItem('pa.csopen', JSON.stringify(CSO)); } catch (e) {} }
+const csWho = (x) => x.by && personOf(x.by) ? ' · @' + esc(personOf(x.by).username) : '';
+const pickSide = (title, cb) => actions(title, Object.entries(SIDE).map(([k, v]) => ({ label: v[0] + ' side', fn: () => cb(k) })));
+const boardRow = (b, d, extra) => `<div class="tr n" style="--d:${d};--guide:block"><button class="trm" type="button" data-board="${b.id}"><span class="chev"></span><span class="ic th">${boardSvg(b, { uid: 't' + b.id })}</span><span class="nm"><b>${esc(b.title || 'Board')}</b><small>${extra ? extra + ' · ' : ''}${(b.tokens || []).length} player${(b.tokens || []).length === 1 ? '' : 's'} · ${esc(when(b.u))}${csWho(b)}</small></span></button></div>`;
+function boardTree(p) {
+  const all = itemsOf2(p.id, 'board');
+  let h = '';
+  for (const [m, name] of MAPS) {
+    const bs = all.filter((b) => b.map === m), k = p.id + ':' + m, open = !!CSO[k];
+    const n = (s) => bs.filter((b) => b.side === s).length;
+    h += `<div class="tr f${open ? ' open' : ''}" style="--d:0"><button class="trm" type="button" data-csf="${esc(k)}"><span class="chev">${I('chevR', 14, 2.2)}</span><span class="ic">${I('folder', 18)}</span><span class="nm"><b class="${bs.length ? '' : 'un'}">${esc(name)}</b>${bs.length ? `<small>${n('t')} T · ${n('ct')} CT</small>` : ''}</span><span class="cnt">${bs.length || ''}</span></button></div>`;
+    if (!open) continue;
+    for (const [s, [lab, col]] of Object.entries(SIDE)) {
+      const sb = bs.filter((b) => b.side === s).sort((a, b) => b.u - a.u), ks = k + ':' + s, o2 = !!CSO[ks];
+      h += `<div class="tr f${o2 ? ' open' : ''}" style="--d:1;--guide:block"><button class="trm" type="button" data-csf="${esc(ks)}"><span class="chev">${I('chevR', 14, 2.2)}</span><span class="ic" style="color:${col}">${I('folder', 18)}</span><span class="nm"><b>${lab} side</b></span><span class="cnt">${sb.length}</span></button></div>`;
+      if (!o2) continue;
+      h += sb.map((b) => boardRow(b, 2)).join('');
+      h += `<div class="tr add" style="--d:2;--guide:block"><button class="trm" type="button" data-newboard="${m}:${s}"><span class="chev"></span><span class="ic">${I('plus', 18, 2)}</span><span class="nm"><b>New ${lab} board</b></span></button></div>`;
+    }
+    h += bs.filter((b) => !SIDE[b.side]).sort((a, b) => b.u - a.u).map((b) => boardRow(b, 1, 'no side yet')).join(''); // boards from before T / CT folders
+  }
+  return h;
+}
 function csProjectHtml(p) {
-  const boards = itemsOf2(p.id, 'board').sort((a, b) => b.u - a.u), sheets = itemsOf2(p.id, 'sheet').sort((a, b) => b.u - a.u);
+  const sheets = itemsOf2(p.id, 'sheet').sort((a, b) => b.u - a.u);
   const ns = projNotes(p.id).sort((a, b) => b.u - a.u);
-  const who = (x) => x.by && personOf(x.by) ? ' · @' + esc(personOf(x.by).username) : '';
   return `<div class="cs-actions">
       <button type="button" data-newboard>${I('pencil', 22)}Board</button>
       <button type="button" data-newsheet>${svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>', 22)}Utility sheet</button>
       <button type="button" data-pnew>${I('doc', 22)}Note</button></div>
-    <p class="sec" style="margin:20px 0 4px">Boards</p>
-    ${boards.length ? boards.map((b) => `<button class="bcard" type="button" data-board="${b.id}"><span class="bthumb">${boardSvg(b, { uid: 't' + b.id })}</span><span class="nm"><b>${esc(b.title || 'Board')}</b><small>${esc(mapName(b.map))} · ${(b.tokens || []).length} players · ${esc(when(b.u))}${who(b)}</small></span></button>`).join('') : '<div class="empty" style="padding:14px 8px">No boards yet.</div>'}
+    <p class="sec" style="margin:20px 0 0">Boards</p>
+    <div class="tree" style="margin-top:6px">${boardTree(p)}</div>
     <p class="sec" style="margin:20px 0 4px">Utility sheets</p>
     ${sheets.length ? sheets.map((sh) => { const us = itemsOf2(p.id, 'util').filter((u) => u.sheet === sh.id);
-      return `<button class="bcard" type="button" data-sheet="${sh.id}"><span class="bthumb">${utilSvg(us[0] || { pid: p.id, map: sh.map, type: 'smoke' })}</span><span class="nm"><b>${esc(sh.title || 'Utility')}</b><small>${esc(mapName(sh.map))} · ${us.length} util${us.length === 1 ? '' : 's'}${who(sh)}</small></span></button>`; }).join('') : '<div class="empty" style="padding:14px 8px">No utility sheets yet.</div>'}
+      return `<button class="bcard" type="button" data-sheet="${sh.id}"><span class="bthumb">${utilSvg(us[0] || { pid: p.id, map: sh.map, type: 'smoke' })}</span><span class="nm"><b>${esc(sh.title || 'Utility')}</b><small>${esc(mapName(sh.map))} · ${us.length} util${us.length === 1 ? '' : 's'}${csWho(sh)}</small></span></button>`; }).join('') : '<div class="empty" style="padding:14px 8px">No utility sheets yet.</div>'}
     <p class="sec" style="margin:20px 0 0">Notes</p>
-    <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${who(n)}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty" style="padding:14px 8px">No notes yet.</div>'}</div>`;
+    <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${csWho(n)}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty" style="padding:14px 8px">No notes yet.</div>'}</div>`;
+}
+function newBoard(p, map, side) {
+  ask(`New ${SIDE[side][0]} board on ${mapName(map)}`, '', 'Create', (title) => {
+    csToggle(p.id + ':' + map, true); csToggle(p.id + ':' + map + ':' + side, true);
+    const b = putItem({ pid: p.id, kind: 'board', id: 'b' + uid(), title, map, side, md: '', tokens: [], strokes: [], marks: [] }); refreshCs(); openBoard(p.id, b.id);
+  });
 }
 function csProjectClick(t, p) {
-  if (t.closest('[data-newboard]')) return pickMap('New board — which map?', (map) => ask('Name the board', `${mapName(map)} – `, 'Create', (title) => {
-    const b = putItem({ pid: p.id, kind: 'board', id: 'b' + uid(), title, map, tokens: [], strokes: [], marks: [] }); refreshCs(); openBoard(p.id, b.id);
-  }));
+  const f = t.closest('[data-csf]'); if (f) { csToggle(f.dataset.csf); renderProjectPage(); return; }
+  const nb = t.closest('[data-newboard]');
+  if (nb) {
+    if (nb.dataset.newboard) { const [map, side] = nb.dataset.newboard.split(':'); return newBoard(p, map, side); }
+    return pickMap('New board — which map?', (map) => pickSide(`${mapName(map)} — which side?`, (side) => newBoard(p, map, side)));
+  }
   if (t.closest('[data-newsheet]')) return pickMap('New utility sheet — which map?', (map) => ask('Name the sheet', `${mapName(map)} utility`, 'Create', (title) => {
     const sh = putItem({ pid: p.id, kind: 'sheet', id: 'u' + uid(), title, map }); refreshCs(); openSheet(p.id, sh.id);
   }));
@@ -2271,7 +2351,18 @@ function csProjectClick(t, p) {
 }
 
 /* ---------- board page ---------- */
-let BOARD = null, BTOOL = 'move', BCOLOR = PEN_COLORS[1], BZOOM = 1, BUNDO = [], BDRAG = null;
+/* A board has three instances: early, mid and late round. Early stays in the board's own tokens / strokes / marks,
+   mid and late are sub-objects created the first time you put something on them. */
+const PHASES = [['Early', ''], ['Mid', 'mid'], ['Late', 'late']];
+const emptyPhase = () => ({ tokens: [], strokes: [], marks: [] });
+const phaseOf = (b, i) => (i ? b[PHASES[i][1]] : b) || emptyPhase();
+function phaseW(b, i) {
+  if (!i) { b.tokens = b.tokens || []; b.strokes = b.strokes || []; b.marks = b.marks || []; return b; }
+  const k = PHASES[i][1]; const ph = b[k] || (b[k] = emptyPhase());
+  ph.tokens = ph.tokens || []; ph.strokes = ph.strokes || []; ph.marks = ph.marks || []; return ph;
+}
+const phaseEmpty = (ph) => !(ph.tokens || []).length && !(ph.strokes || []).length && !(ph.marks || []).length;
+let BOARD = null, BTOOL = 'move', BCOLOR = PEN_COLORS[1], BZOOM = 1, BUNDO = [], BDRAG = null, BPHASE = 0, BNOTE = null, BNOTE_MD = '';
 const TOOLS = [
   ['move', 'Move', '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'],
   ['t', 'T', null], ['ct', 'CT', null],
@@ -2280,59 +2371,100 @@ const TOOLS = [
   ['erase', 'Erase', '<path d="M8 20h12M5 15l8-8 6 6-6 6H9z"/>']
 ];
 const curBoard = () => BOARD && getItem(BOARD.pid, 'board', BOARD.id);
-function openBoard(pid, id) { BOARD = { pid, id }; BTOOL = 'move'; BZOOM = 1; BUNDO = []; layerPage('boardpage', renderBoardPage, boardClick); bindBoard(); }
+function openBoard(pid, id) {
+  const old = $('#boardpage'); if (old && (!BOARD || BOARD.id !== id)) { old.innerHTML = ''; } // e.g. after Duplicate: rebuild with the new board's note
+  BOARD = { pid, id }; BTOOL = 'move'; BZOOM = 1; BUNDO = []; BPHASE = 0; BNOTE = null;
+  layerPage('boardpage', renderBoardPage, boardClick); bindBoard();
+}
+/* the strat note under the board: the same editor as every other note */
+function mountBoardNote(pg, b) {
+  const host = frag('<div class="ed-host bnote"></div>'); pg.querySelector('.bnote').replaceWith(host);
+  BNOTE_MD = b.md || '';
+  BNOTE = new Editor(host, { md: BNOTE_MD, ph: 'Calls, roles, timings, what to do if it goes wrong…', onChange: (md) => {
+    const cb = curBoard(); if (!cb) return; BNOTE_MD = md; cb.md = md; putItem(cb);
+  } });
+}
 function renderBoardPage(pg) {
-  pg = pg || $('#boardpage'); const b = curBoard(); if (!pg) return; if (!b) { closeLayer('boardpage'); BOARD = null; return; }
+  pg = pg || $('#boardpage'); const b = curBoard(); if (!pg) return; if (!b) { closeLayer('boardpage'); BOARD = null; BNOTE = null; return; }
   const p = C.projects[b.pid];
+  if (!pg.querySelector('.bmain')) {
+    pg.innerHTML = `<div class="pagehead" data-bhead></div>
+      <div class="scroll" style="padding-bottom:calc(var(--sb) + 24px)"><div class="bmain"></div>
+        <p class="sec" style="margin:28px 0 4px">Strat notes</p><div class="bnote"></div></div>`;
+    mountBoardNote(pg, b);
+  } else if ((b.md || '') !== BNOTE_MD && !(ACTIVE_ED === BNOTE && BNOTE)) mountBoardNote(pg, b); // a friend edited the note
   const toolBtn = ([k, label, path]) => {
     const g = path ? svg(path, 20) : k === 't' || k === 'ct' ? `<span class="avt" style="--s:22px;--c:${SIDE[k][1]}">${SIDE[k][0][0]}</span>` : `<svg width="22" height="22" viewBox="-50 -50 100 100">${markSvg(k, 0, 0, null, 1.05)}</svg>`;
     return `<button type="button" data-tool="${k}" class="${BTOOL === k ? 'on' : ''}">${g}<span>${label}</span></button>`;
   };
+  const cur = phaseOf(b, BPHASE), prev = BPHASE ? phaseOf(b, BPHASE - 1) : null;
+  const copyBtn = prev && phaseEmpty(cur) && !phaseEmpty(prev) ? `<button class="chip" type="button" data-pcopy style="margin-top:10px">${I('copy', 15, 2)} Start from ${PHASES[BPHASE - 1][0].toLowerCase()} round positions</button>` : '';
   const st = pg.querySelector('.bwrap') ? [pg.querySelector('.bwrap').scrollLeft, pg.querySelector('.bwrap').scrollTop] : [0, 0];
-  pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-bback>${I('chevL', 20, 2.2)}<span>${esc(p ? p.name : 'Back')}</span></button>
-      <div style="display:flex"><button class="iconbtn" type="button" data-bundo aria-label="Undo" ${BUNDO.length ? '' : 'style="opacity:.35"'}>${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 22)}</button><button class="iconbtn" type="button" data-bmore aria-label="Board options">${I('more', 22)}</button></div></div>
-    <div class="scroll" style="padding-bottom:calc(var(--sb) + 24px)">
-      <div class="crumb">${esc(mapName(b.map))}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
-      <h1 class="h1" style="font-size:26px;margin:0 0 12px" data-btitle>${esc(b.title || 'Board')}</h1>
-      <div class="blay"><div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b' })}</div>
-        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+  pg.querySelector('[data-bhead]').innerHTML = `<button class="btn back" type="button" data-bback>${I('chevL', 20, 2.2)}<span>${esc(p ? p.name : 'Back')}</span></button>
+      <div style="display:flex"><button class="iconbtn" type="button" data-bundo aria-label="Undo" ${BUNDO.length ? '' : 'style="opacity:.35"'}>${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 22)}</button><button class="iconbtn" type="button" data-bmore aria-label="Board options">${I('more', 22)}</button></div>`;
+  pg.querySelector('.bmain').innerHTML = `<div class="crumb">${esc(mapName(b.map))} <i>·</i> ${SIDE[b.side] ? SIDE[b.side][0] + ' side' : 'no side yet'}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
+      <h1 class="h1" style="font-size:26px;margin:0 0 10px" data-btitle>${esc(b.title || 'Board')}</h1>
+      <div class="phases">${PHASES.map(([l], i) => `<button type="button" class="chip${i === BPHASE ? ' on' : ''}" data-phase="${i}">${l}${phaseEmpty(phaseOf(b, i)) ? '' : '<i class="dot"></i>'}</button>`).join('')}</div>
+      <div class="blay"><div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b', phase: BPHASE })}</div>
+        <span class="plabel">${PHASES[BPHASE][0]} round</span>
+        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div>
+        <button type="button" class="parr l" data-pstep="-1" aria-label="Previous part of the round" ${BPHASE === 0 ? 'disabled' : ''}>${I('chevL', 18, 2.4)}</button>
+        <button type="button" class="parr r" data-pstep="1" aria-label="Next part of the round" ${BPHASE === PHASES.length - 1 ? 'disabled' : ''}>${I('chevR', 18, 2.4)}</button></div>
       <div class="bside"><div class="btools">${TOOLS.map(toolBtn).join('')}</div>
       ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
-      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p></div></div>
-    </div>`;
+      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>${copyBtn}</div></div>`;
   const w = pg.querySelector('.bwrap'); w.scrollLeft = st[0]; w.scrollTop = st[1];
   w.querySelector('svg').style.touchAction = BTOOL === 'move' ? 'pan-x pan-y' : 'none';
-  hydrateImgs(pg);
+  hydrateImgs(pg.querySelector('.bmain'));
 }
 function boardSave(b) { putItem(b); renderBoardPage(); }
-function boardSnap(b) { BUNDO.push(JSON.stringify({ tokens: b.tokens, strokes: b.strokes, marks: b.marks })); if (BUNDO.length > 60) BUNDO.shift(); }
+function boardSnap(b) { const ph = phaseOf(b, BPHASE); BUNDO.push(JSON.stringify({ i: BPHASE, d: { tokens: ph.tokens || [], strokes: ph.strokes || [], marks: ph.marks || [] } })); if (BUNDO.length > 60) BUNDO.shift(); }
+function setPhase(i) { BPHASE = Math.max(0, Math.min(PHASES.length - 1, i)); BDRAG = null; renderBoardPage(); }
+function copyPrevPhase(b) {
+  if (!BPHASE) return;
+  const src = phaseOf(b, BPHASE - 1); boardSnap(b);
+  const ph = phaseW(b, BPHASE);
+  ph.tokens = (src.tokens || []).map((t) => Object.assign({}, t, { id: 'p' + uid() }));
+  ph.marks = (src.marks || []).map((m) => Object.assign({}, m, { id: 'm' + uid() }));
+  boardSave(b); toast(`Copied players and utility from ${PHASES[BPHASE - 1][0].toLowerCase()} round`);
+}
 function boardClick(e) {
   const t = e.target, b = curBoard(); if (!b) return;
-  if (t.closest('[data-bback]')) { BOARD = null; closeLayer('boardpage'); renderProjectPage(); return; }
+  if (t.closest('.bnote')) return;
+  if (t.closest('[data-bback]')) { BOARD = null; BNOTE = null; closeLayer('boardpage'); renderProjectPage(); return; }
+  const ps = t.closest('[data-pstep]'); if (ps) return setPhase(BPHASE + (+ps.dataset.pstep));
+  const ph = t.closest('[data-phase]'); if (ph) return setPhase(+ph.dataset.phase);
+  if (t.closest('[data-pcopy]')) return copyPrevPhase(b);
   const tool = t.closest('[data-tool]'); if (tool) { BTOOL = tool.dataset.tool; renderBoardPage(); return; }
   const col = t.closest('[data-color]'); if (col) { BCOLOR = col.dataset.color; renderBoardPage(); return; }
   const z = t.closest('[data-zoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.zoom) * 0.5)); renderBoardPage(); return; }
-  if (t.closest('[data-bundo]')) { const s = BUNDO.pop(); if (s) { Object.assign(b, JSON.parse(s)); boardSave(b); } return; }
+  if (t.closest('[data-bundo]')) { const s = BUNDO.pop(); if (s) { const u = JSON.parse(s); BPHASE = u.i; Object.assign(phaseW(b, u.i), u.d); boardSave(b); } return; }
   if (t.closest('[data-btitle]')) return ask('Rename board', b.title, 'Save', (v) => { b.title = v; boardSave(b); });
   if (t.closest('[data-bmore]')) return actions(b.title || 'Board', [
     { label: mapImg(b.pid, b.map) ? 'Replace map image' : 'Set map image', icon: 'up', fn: () => setMapImage(b.pid, b.map) },
     { label: 'Rename', icon: 'pencil', fn: () => ask('Rename board', b.title, 'Save', (v) => { b.title = v; boardSave(b); }) },
+    { label: SIDE[b.side] ? `Move to ${b.side === 't' ? 'CT' : 'T'} side` : 'Move to T or CT side', icon: 'move', fn: () => {
+      const go = (side) => { b.side = side; csToggle(b.pid + ':' + b.map, true); csToggle(b.pid + ':' + b.map + ':' + side, true); boardSave(b); renderProjectPage(); toast(`Moved to ${mapName(b.map)} / ${SIDE[side][0]} side`); };
+      SIDE[b.side] ? go(b.side === 't' ? 'ct' : 't') : pickSide('Move to which side?', go);
+    } },
+    ...(BPHASE ? [{ label: `Copy players & utility from ${PHASES[BPHASE - 1][0].toLowerCase()} round`, icon: 'copy', fn: () => copyPrevPhase(b) }] : []),
     { label: 'Duplicate', icon: 'copy', fn: () => { const c = putItem(Object.assign(JSON.parse(JSON.stringify(b)), { id: 'b' + uid(), title: (b.title || 'Board') + ' (copy)' })); openBoard(c.pid, c.id); toast('Duplicated'); } },
-    { label: 'Clear drawings', icon: 'trash', fn: () => { boardSnap(b); b.strokes = []; boardSave(b); } },
-    { label: 'Delete board', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${b.title || 'Board'}”?`, 'It’s deleted for everyone in the project.', 'Delete board', () => { delItem(b); BOARD = null; closeLayer('boardpage'); renderProjectPage(); }) }
+    { label: `Clear drawings (${PHASES[BPHASE][0].toLowerCase()} round)`, icon: 'trash', fn: () => { boardSnap(b); phaseW(b, BPHASE).strokes = []; boardSave(b); } },
+    { label: 'Delete board', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${b.title || 'Board'}”?`, 'It’s deleted for everyone in the project, with all three parts of the round and the note.', 'Delete board', () => { delItem(b); BOARD = null; BNOTE = null; closeLayer('boardpage'); renderProjectPage(); }) }
   ]);
 }
-/* pointer handling on the board */
+/* pointer handling on the board (always on the phase you're looking at) */
 function svgPt(svgEl, e) { const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svgEl.getScreenCTM().inverse()); return [Math.round(Math.max(0, Math.min(1000, q.x))), Math.round(Math.max(0, Math.min(1000, q.y)))]; }
 function bindBoard() {
   const pg = $('#boardpage'); if (!pg || pg._bound) return; pg._bound = true;
   pg.addEventListener('pointerdown', (e) => {
     const svgEl = e.target.closest('.bwrap svg'); const b = curBoard(); if (!svgEl || !b) return;
-    const pt = svgPt(svgEl, e), hit = e.target.closest('[data-id]');
+    const pt = svgPt(svgEl, e), hit = e.target.closest('[data-id]'), cur = phaseOf(b, BPHASE);
     if (BTOOL === 'move') {
       if (!hit || hit.dataset.k === 'stroke') return; // let the finger pan
-      e.preventDefault(); boardSnap(b);
-      const list = hit.dataset.k === 'token' ? b.tokens : b.marks, obj = list.find((o) => o.id === hit.dataset.id); if (!obj) return;
+      e.preventDefault();
+      const list = hit.dataset.k === 'token' ? cur.tokens || [] : cur.marks || [], obj = list.find((o) => o.id === hit.dataset.id); if (!obj) return;
+      boardSnap(b);
       BDRAG = { svgEl, obj, el: hit, dx: obj.x - pt[0], dy: obj.y - pt[1], moved: false };
       svgEl.setPointerCapture && svgEl.setPointerCapture(e.pointerId);
       return;
@@ -2340,15 +2472,16 @@ function bindBoard() {
     e.preventDefault();
     if (BTOOL === 'erase') {
       if (!hit) return; boardSnap(b);
-      const id = hit.dataset.id; b.tokens = b.tokens.filter((o) => o.id !== id); b.marks = b.marks.filter((o) => o.id !== id); b.strokes = b.strokes.filter((o) => o.id !== id);
+      const id = hit.dataset.id, P = phaseW(b, BPHASE);
+      P.tokens = P.tokens.filter((o) => o.id !== id); P.marks = P.marks.filter((o) => o.id !== id); P.strokes = P.strokes.filter((o) => o.id !== id);
       return boardSave(b);
     }
     if (BTOOL === 't' || BTOOL === 'ct') {
-      const used = b.tokens.filter((x) => x.side === BTOOL).map((x) => x.n), n = [1, 2, 3, 4, 5].find((k) => !used.includes(k));
+      const used = (cur.tokens || []).filter((x) => x.side === BTOOL).map((x) => x.n), n = [1, 2, 3, 4, 5].find((k) => !used.includes(k));
       if (!n) return toast(`All 5 ${SIDE[BTOOL][0]} players are on the map — drag them in Move`);
-      boardSnap(b); b.tokens.push({ id: 'p' + uid(), side: BTOOL, n, x: pt[0], y: pt[1] }); return boardSave(b);
+      boardSnap(b); phaseW(b, BPHASE).tokens.push({ id: 'p' + uid(), side: BTOOL, n, x: pt[0], y: pt[1] }); return boardSave(b);
     }
-    if (UT[BTOOL]) { boardSnap(b); b.marks.push({ id: 'm' + uid(), type: BTOOL, x: pt[0], y: pt[1] }); return boardSave(b); }
+    if (UT[BTOOL]) { boardSnap(b); phaseW(b, BPHASE).marks.push({ id: 'm' + uid(), type: BTOOL, x: pt[0], y: pt[1] }); return boardSave(b); }
     if (BTOOL === 'pen' || BTOOL === 'arrow') {
       boardSnap(b);
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -2376,7 +2509,7 @@ function bindBoard() {
     if (!BDRAG) return; const d = BDRAG, b = curBoard(); BDRAG = null; if (!b) return;
     if (d.draw) {
       if (d.pts.length < 2 || (BTOOL === 'arrow' && Math.hypot(d.pts[1][0] - d.pts[0][0], d.pts[1][1] - d.pts[0][1]) < 15)) { BUNDO.pop(); d.path.remove(); return; }
-      b.strokes.push({ id: 's' + uid(), tool: BTOOL, color: BCOLOR, pts: d.pts });
+      phaseW(b, BPHASE).strokes.push({ id: 's' + uid(), tool: BTOOL, color: BCOLOR, pts: d.pts });
     } else if (!d.moved) { BUNDO.pop(); return; }
     boardSave(b);
   };
@@ -2400,7 +2533,7 @@ function renderSheetPage(pg) {
       <div class="chips" style="margin-bottom:12px">${[['all', 'All', null]].concat(Object.entries(UT).map(([k, v]) => [k, v[0] + (k === 'he' ? '' : 's'), v[1]])).map(([k, l, c]) => `<button type="button" class="chip${UFILTER === k ? ' on' : ''}" data-filter="${k}">${c ? `<i class="dot" style="background:${c}"></i>` : ''}${l} <span class="muted">${k === 'all' ? all.length : all.filter((u) => u.type === k).length}</span></button>`).join('')}</div>
       <button class="btn-primary" type="button" data-addutil style="margin-bottom:10px">+ Add util</button>
       ${list.length ? list.map((u) => `<button class="bcard" type="button" data-util="${u.id}"><span class="bthumb">${utilSvg(u)}</span><span class="nm"><b>${esc(u.title || UT[u.type][0])}</b>
-        <small><i class="dot" style="background:${UT[u.type][1]}"></i> ${UT[u.type][0]} · ${SIDE[u.side || 't'][0]}${u.img ? ' · with lineup' : ''}${u.text ? ' · ' + esc(u.text.split('\n')[0].slice(0, 60)) : ''}</small></span></button>`).join('')
+        <small><i class="dot" style="background:${UT[u.type][1]}"></i> ${UT[u.type][0]} · ${SIDE[u.side || 't'][0]}${u.img || u.img2 ? ' · ' + [u.img2 && 'position', u.img && 'lineup'].filter(Boolean).join(' + ') : ''}${u.text ? ' · ' + esc(u.text.split('\n')[0].slice(0, 60)) : ''}</small></span></button>`).join('')
         : `<div class="empty">${all.length ? 'Nothing of this type yet.' : 'No utility yet. Add smokes, flashes, mollies and HEs with where they land and how to throw them.'}</div>`}
     </div>`;
   pg.querySelector('.scroll').scrollTop = st;
@@ -2414,19 +2547,42 @@ function sheetClick(e) {
   const u = t.closest('[data-util]'); if (u) return openUtil(sh.pid, sh.id, u.dataset.util);
   if (t.closest('[data-smore]')) return actions(sh.title || 'Utility', [
     { label: mapImg(sh.pid, sh.map) ? 'Replace map image' : 'Set map image', icon: 'up', fn: () => setMapImage(sh.pid, sh.map) },
-    { label: 'Rename', icon: 'pencil', fn: () => ask('Rename sheet', sh.title, 'Save', (v) => { sh.title = v; putItem(sh); refreshCs(); }) },
+    { label: 'Rename', icon: 'pencil', fn: () => ask('Rename sheet', sh.title, 'Save', (v) => { const old = (sh.title || '').trim(); sh.title = v; putItem(sh); renameSheetLinks(sh.pid, old, v.trim()); refreshCs(); }) },
     { label: 'Delete sheet', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${sh.title}”?`, 'Its utility and lineup screenshots are deleted for everyone in the project.', 'Delete sheet', () => {
-      for (const u of itemsOf2(sh.pid, 'util').filter((x) => x.sheet === sh.id)) { if (u.img && getItem(sh.pid, 'img', u.img)) delItem(getItem(sh.pid, 'img', u.img)); delItem(u); }
+      for (const u of itemsOf2(sh.pid, 'util').filter((x) => x.sheet === sh.id)) { delUtilImgs(u); delItem(u); }
       delItem(sh); SHEET = null; closeLayer('sheetpage'); renderProjectPage();
     }) }
   ]);
 }
 
+/* renaming a sheet keeps [[Project/Sheet]] links working: your own days and notes, and the board notes in that project */
+function rewriteCsLinks(pid, pairs) {
+  const fix = (md) => { for (const [a, b] of pairs) if (md.includes(a)) md = md.split(a).join(b); return md; };
+  for (const d of Object.values(S.days)) d.md = fix(d.md);
+  for (const n of Object.values(S.notes)) n.md = fix(n.md);
+  saveSoon(); renderWeek();
+  for (const bd of itemsOf2(pid, 'board')) { const md = fix(bd.md || ''); if (md !== (bd.md || '')) { bd.md = md; putItem(bd); } }
+}
+function renameSheetLinks(pid, from, to) {
+  const p = C.projects[pid]; if (!p || !from || !to || from === to) return;
+  const a = p.name + '/' + from, b = p.name + '/' + to;
+  rewriteCsLinks(pid, [['[[' + a + ']]', '[[' + b + ']]'], ['[[' + a + '/', '[[' + b + '/']]); // the sheet, and every util in it
+}
+function renameUtilLinks(u, from, to) {
+  const p = C.projects[u.pid], sh = getItem(u.pid, 'sheet', u.sheet); if (!p || !sh || !from || !to || from === to) return;
+  const pre = '[[' + p.name + '/' + (sh.title || '').trim() + '/';
+  rewriteCsLinks(u.pid, [[pre + from + ']]', pre + to + ']]']]);
+}
+
 /* ---------- add / edit one util ---------- */
+/* two screenshots side by side: img2 = where you stand (position), img = where you aim (lineup) */
+const SHOTS = [['img2', 'Position', 'Where you stand'], ['img', 'Lineup', 'Where you aim']];
+const dropImg = (pid, id) => { if (id && getItem(pid, 'img', id)) delItem(getItem(pid, 'img', id)); };
+function delUtilImgs(u) { for (const [f] of SHOTS) dropImg(u.pid, u[f]); }
 let UDRAFT = null, UMODE = 'land';
 function openUtil(pid, sheetId, id) {
   const sh = getItem(pid, 'sheet', sheetId), ex = id && getItem(pid, 'util', id);
-  UDRAFT = ex ? JSON.parse(JSON.stringify(ex)) : { pid, kind: 'util', id: 'x' + uid(), sheet: sheetId, map: sh.map, title: '', type: 'smoke', side: 't', land: null, from: null, text: '', img: null, _new: true };
+  UDRAFT = ex ? JSON.parse(JSON.stringify(ex)) : { pid, kind: 'util', id: 'x' + uid(), sheet: sheetId, map: sh.map, title: '', type: 'smoke', side: 't', land: null, from: null, text: '', img: null, img2: null, _new: true };
   UDRAFT._orig = JSON.stringify(itemData(UDRAFT));
   UMODE = UDRAFT.land ? 'from' : 'land';
   layerPage('utilpage', renderUtilPage, utilClick); bindUtil();
@@ -2448,9 +2604,11 @@ function renderUtilPage(pg) {
       <p class="p" style="margin:6px 0 14px">${UMODE === 'land' ? 'Tap where the ' + UT[u.type][0].toLowerCase() + ' lands.' : 'Tap where you stand to throw it.'}${mapImg(u.pid, u.map) ? '' : ' Tip: set a map image on the sheet (•••).'}</p>
       <label class="field"><span>How to throw it</span><textarea data-utext rows="3" placeholder="e.g. Stand in the corner, aim at the antenna tip, jump-throw" style="border:0;outline:none;background:none;resize:none;font-size:16px;padding:0;color:var(--text);font-family:inherit;line-height:1.4"></textarea></label>
       <div style="height:12px"></div>
-      ${u.img ? `<div style="position:relative"><img class="shot" data-img="${u.img}" data-uview alt="Lineup screenshot"><button class="chip" type="button" data-uimgdel style="position:absolute;right:8px;top:8px;background:rgba(9,12,19,.8)">Remove</button></div>
-        <button class="btn" type="button" data-uimg style="width:100%;justify-content:center">Replace screenshot</button>`
-        : `<button class="btn-ghost" type="button" data-uimg>${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>', 20)} &nbsp;Attach lineup screenshot</button>`}
+      <p class="sec" style="margin:4px 0 8px">Screenshots</p>
+      <div class="shots">${SHOTS.map(([f, l, h]) => u[f]
+        ? `<div class="shotc"><button type="button" class="shotb" data-uview="${f}" aria-label="Enlarge ${l.toLowerCase()} screenshot"><img data-img="${u[f]}" alt="${l} screenshot"></button><span class="shotl">${l}</span>
+            <div class="shota"><button type="button" data-uimg="${f}" aria-label="Replace ${l.toLowerCase()} screenshot">${I('up', 16, 2)}</button><button type="button" data-uimgdel="${f}" aria-label="Remove ${l.toLowerCase()} screenshot">${I('trash', 16, 2)}</button></div></div>`
+        : `<button type="button" class="shotc add" data-uimg="${f}">${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>', 22)}<b>${l}</b><small>${h}</small></button>`).join('')}</div>
       <div style="height:30px"></div>
     </div>`;
   pg.querySelector('[data-utitle]').value = u.title || ''; pg.querySelector('[data-utext]').value = u.text || '';
@@ -2458,26 +2616,28 @@ function renderUtilPage(pg) {
   hydrateImgs(pg);
 }
 function utilClose(discard) {
-  if (discard && UDRAFT && UDRAFT.img && UDRAFT.img !== JSON.parse(UDRAFT._orig).img && getItem(UDRAFT.pid, 'img', UDRAFT.img)) delItem(getItem(UDRAFT.pid, 'img', UDRAFT.img));
+  if (discard && UDRAFT) { const o = JSON.parse(UDRAFT._orig); for (const [f] of SHOTS) if (UDRAFT[f] && UDRAFT[f] !== o[f]) dropImg(UDRAFT.pid, UDRAFT[f]); } // pictures added in this edit
   UDRAFT = null; closeLayer('utilpage'); renderSheetPage(); renderProjectPage(); }
 function utilClick(e) {
   const t = e.target, u = UDRAFT; if (!u) return;
   const pg = $('#utilpage'); u.title = pg.querySelector('[data-utitle]').value; u.text = pg.querySelector('[data-utext]').value;
   const dirty = () => JSON.stringify(itemData(Object.assign({}, u, { _orig: undefined, _new: undefined }))) !== JSON.stringify(Object.assign(JSON.parse(u._orig), { _orig: undefined, _new: undefined }));
-  if (t.closest('[data-uback]')) { if (!dirty() || (u._new && !u.land && !u.title && !u.text && !u.img)) return utilClose(true); return actions('Discard changes?', [{ label: 'Discard', icon: 'trash', danger: true, fn: () => utilClose(true) }, { label: 'Keep editing', fn: () => {} }]); }
+  if (t.closest('[data-uback]')) { if (!dirty() || (u._new && !u.land && !u.title && !u.text && !u.img && !u.img2)) return utilClose(true); return actions('Discard changes?', [{ label: 'Discard', icon: 'trash', danger: true, fn: () => utilClose(true) }, { label: 'Keep editing', fn: () => {} }]); }
   const ty = t.closest('[data-utype]'); if (ty) { u.type = ty.dataset.utype; return renderUtilPage(); }
   const sd = t.closest('[data-uside]'); if (sd) { u.side = sd.dataset.uside; return renderUtilPage(); }
   const md = t.closest('[data-umode]'); if (md) { UMODE = md.dataset.umode; return renderUtilPage(); }
   const z = t.closest('[data-uzoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.uzoom) * 0.5)); return renderUtilPage(); }
-  if (t.closest('[data-uimg]')) return pickFile(async (file) => { try { const old = u.img; u.img = await addImage(u.pid, file, 1600); if (old && old !== JSON.parse(u._orig).img && getItem(u.pid, 'img', old)) delItem(getItem(u.pid, 'img', old)); renderUtilPage(); } catch (err) { toast('Could not read that picture'); } });
-  if (t.closest('[data-uimgdel]')) { u.img = null; return renderUtilPage(); }
-  if (t.closest('[data-uview]')) return viewImage(u.img);
-  if (t.closest('[data-udel]')) return confirmSheet(`Delete “${u.title || UT[u.type][0]}”?`, 'It’s deleted for everyone in the project.', 'Delete util', () => { const ex = getItem(u.pid, 'util', u.id); if (ex) { if (ex.img && getItem(u.pid, 'img', ex.img)) delItem(getItem(u.pid, 'img', ex.img)); delItem(ex); } utilClose(); });
+  const ui = t.closest('[data-uimg]');
+  if (ui) { const f = ui.dataset.uimg; return pickFile(async (file) => { try { const old = u[f]; u[f] = await addImage(u.pid, file, 1600); if (old && old !== JSON.parse(u._orig)[f]) dropImg(u.pid, old); renderUtilPage(); } catch (err) { toast('Could not read that picture'); } }); }
+  const ud = t.closest('[data-uimgdel]'); if (ud) { u[ud.dataset.uimgdel] = null; return renderUtilPage(); }
+  const uv = t.closest('[data-uview]'); if (uv) { const f = uv.dataset.uview; return viewImage(u[f], SHOTS.find((x) => x[0] === f)[1]); }
+  if (t.closest('[data-udel]')) return confirmSheet(`Delete “${u.title || UT[u.type][0]}”?`, 'It’s deleted for everyone in the project.', 'Delete util', () => { const ex = getItem(u.pid, 'util', u.id); if (ex) { delUtilImgs(ex); delItem(ex); } utilClose(); });
   if (t.closest('[data-usave]')) {
     if (!u.land) return toast('Tap the map where it lands first');
     const orig = JSON.parse(u._orig);
-    if (orig.img && orig.img !== u.img && getItem(u.pid, 'img', orig.img)) delItem(getItem(u.pid, 'img', orig.img)); // replaced or removed screenshot
+    for (const [f] of SHOTS) if (orig[f] && orig[f] !== u[f]) dropImg(u.pid, orig[f]); // replaced or removed screenshots
     const save = Object.assign({}, u); delete save._orig; delete save._new; save.title = (save.title || '').trim();
+    renameUtilLinks(save, (orig.title || '').trim(), save.title);
     putItem(save); toast(u._new ? 'Util added' : 'Saved'); utilClose();
   }
 }
@@ -2490,8 +2650,8 @@ function bindUtil() {
     renderUtilPage();
   });
 }
-function viewImage(id) {
-  const v = frag(`<div class="viewer" role="dialog" aria-label="Screenshot"><img data-img="${id}" alt=""><button class="iconbtn" type="button" style="position:absolute;top:calc(var(--st) + 4px);right:8px;color:#fff" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2)}</button></div>`);
+function viewImage(id, cap) {
+  const v = frag(`<div class="viewer" role="dialog" aria-label="Screenshot"><img data-img="${id}" alt="">${cap ? `<span class="vcap">${esc(cap)}</span>` : ''}<button class="iconbtn" type="button" style="position:absolute;top:calc(var(--st) + 4px);right:8px;color:#fff" aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2)}</button></div>`);
   $('#app').appendChild(v); hydrateImgs(v); v.addEventListener('click', () => v.remove());
 }
 
