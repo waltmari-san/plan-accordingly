@@ -65,8 +65,6 @@ input,textarea{font-size:16px}
 .tabbar{position:fixed;left:0;right:0;bottom:0;padding:8px 12px var(--sb);display:grid;grid-template-columns:repeat(3,1fr);background:rgba(9,12,19,.94);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:10}
 .tabbar button{border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:500;height:50px;justify-content:center}
 .tabbar button.on{color:var(--text);font-weight:600}
-/* wider screens (laptop browser): keep the phone layout as a centred column until there's a real desktop layout */
-@media (min-width: 640px) { #app { left: calc(50% - 250px); right: calc(50% - 250px); border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
 .fab{position:fixed;right:20px;bottom:calc(var(--sb) + 82px);width:58px;height:58px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;z-index:11;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none}
 
@@ -245,6 +243,12 @@ html.kb .pop{bottom:60px}
 .bthumb{width:68px;height:68px;border-radius:10px;overflow:hidden;flex:none;background:#0B0F18}
 .bthumb svg{width:100%;height:100%;display:block}
 .bstage{position:relative;width:min(100%, max(260px, calc(var(--apph, 100vh) - 330px)));margin:0 auto}
+/* board page: map left, tools right once there's room; the map is as big as the window height allows */
+@media (min-width: 900px) {
+  .blay { display: grid; grid-template-columns: auto 252px; gap: 28px; align-items: start; justify-content: start; }
+  .blay .bstage { width: min(calc(100vw - 340px), max(320px, calc(var(--apph, 100vh) - 170px))); margin: 0; }
+  .blay .btools { padding-top: 0; }
+}
 .bwrap{width:100%;aspect-ratio:1/1;overflow:auto;border-radius:14px;background:#0B0F18;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .bwrap svg{display:block;width:calc(100% * var(--z,1));height:auto;-webkit-user-select:none;user-select:none}
 .zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
@@ -290,6 +294,21 @@ html.kb .asheet{padding-bottom:16px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 84px);min-height:52px;padding:0 6px 0 16px;border-radius:14px;background:#1E2636;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:90;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:14px;transition:opacity .2s,transform .2s}
 html.kb .toast,html.editing .toast{bottom:64px}
 .toast.out{opacity:0;transform:translateY(8px)}
+/* wider screens (laptop browser): the app uses the whole window; content sits in a readable centred column
+   (--colw) and bars, sheets and toasts line up with it. Map boards get a side-by-side layout (see .blay). */
+@media (min-width: 640px) {
+  :root { --colw: 760px; }
+  .main, .page .scroll { padding-left: max(20px, calc((100% - var(--colw)) / 2)); padding-right: max(20px, calc((100% - var(--colw)) / 2)); }
+  .pagehead { padding-left: max(8px, calc((100% - var(--colw)) / 2 - 12px)); padding-right: max(8px, calc((100% - var(--colw)) / 2 - 12px)); }
+  .tabbar { padding-left: max(12px, calc(50% - 280px)); padding-right: max(12px, calc(50% - 280px)); }
+  .kbbar { justify-content: center; }
+  .fab { right: max(20px, calc((100% - var(--colw)) / 2)); }
+  .toast { left: max(16px, calc(50% - 260px)); right: max(16px, calc(50% - 260px)); }
+  .pop { left: max(10px, calc(50% - 280px)); right: max(10px, calc(50% - 280px)); }
+  .layer { align-items: center; }
+  .asheet { width: 100%; max-width: 560px; }
+  .page.wide .scroll, .page.wide .pagehead { --colw: 1200px; }
+}
 </style>
 </head>
 <body>
@@ -1704,11 +1723,13 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-gear]'))
    Shared notes sync like personal ones: pull per project, merge (newer edit wins), push.
    ========================================================= */
 const COMMON_KEY = 'pa.common';
-const blankC = (uid = null) => ({ v: 2, uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, items: {}, ibase: {}, idel: {}, cur: {}, last: 0, err: null });
-let C = Object.assign(blankC(), readJson(COMMON_KEY) || {});
+const blankC = (uid = null) => ({ v: 3, uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, items: {}, ibase: {}, idel: {}, cur: {}, last: 0, err: null });
+const RAW_C = readJson(COMMON_KEY) || {};
+let C = Object.assign(blankC(), RAW_C);
 /* v1.3 pulled notes only and moved its "fetched up to" marks past boards / map images / pictures,
-   so after updating, fetch every project once in full. Merging makes the re-fetch harmless. */
-if (C.v !== 2) { C.cur = {}; C.v = 2; }
+   so after updating, fetch every project once in full. Merging makes the re-fetch harmless.
+   (Check the stored copy, not C: blankC() supplies the current v, which hid old caches in v2.) */
+if (RAW_C.v !== 3) { C.cur = {}; C.v = 3; }
 let PROJ = null, C_PENDING = false, PROFILE_ASKED = false, cSyncing = null, cAgain = false, cT = 0, C_CHANGED = [];
 const saveC = () => { try { localStorage.setItem(COMMON_KEY, JSON.stringify(C)); } catch (e) {} };
 const AV_COLORS = ['#5B9BFF', '#34D3B0', '#F2A541', '#B79CFF', '#FF9FB2', '#7FD1FF'];
@@ -1788,11 +1809,21 @@ async function doCommonSync() {
   const changed = [];
   for (const pid of Object.keys(C.projects)) {
     const since = C.cur[pid] ? new Date(Date.parse(C.cur[pid]) - 5000).toISOString() : null;
-    let rows = [];
-    for (let off = 0; ; off += 1000) {
-      const b = await sbFetch(`/rest/v1/project_items?select=kind,id,data,deleted,updated_at&project_id=eq.${pid}${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
-      rows = rows.concat(b); if (b.length < 1000) break;
-    }
+    const pull = async (sel, filter) => {
+      let out = [];
+      for (let off = 0; ; off += 1000) {
+        const b = await sbFetch(`/rest/v1/project_items?select=${sel}&project_id=eq.${pid}&${filter}${since ? '&updated_at=gt.' + encodeURIComponent(since) : ''}&order=updated_at.asc&limit=1000&offset=${off}`);
+        out = out.concat(b); if (b.length < 1000) break;
+      }
+      return out;
+    };
+    /* pictures are big: pull only their edit time here; fetchMissingImgs() downloads the ones this device lacks */
+    const [main, pics] = await Promise.all([
+      pull('kind,id,data,deleted,updated_at', 'kind=neq.img'),
+      pull('kind,id,deleted,updated_at,u:data->u,by:data->by', 'kind=eq.img')
+    ]);
+    const rows = main.concat(pics.map((r) => ({ kind: r.kind, id: r.id, deleted: r.deleted, updated_at: r.updated_at, data: { u: r.u || 0, by: r.by || null } })))
+      .sort((a, b) => (a.updated_at < b.updated_at ? -1 : a.updated_at > b.updated_at ? 1 : 0));
     for (const r of rows) {
       if (!C.cur[pid] || r.updated_at > C.cur[pid]) C.cur[pid] = r.updated_at;
       if (r.kind !== 'note') { await mergeItemRow(pid, r, changed); continue; }
@@ -1825,6 +1856,7 @@ async function doCommonSync() {
     for (const r of chunk) { const k = r.project_id + '/' + r.id; if (r.deleted) delete C.base[k]; else C.base[k] = hsh(r.data); delete C.del[k]; }
   }
   await pushItems(); // boards, utility, map images, pictures
+  await fetchMissingImgs();
 }
 function refreshCommon() {
   if (isTyping()) { C_PENDING = true; return; }
@@ -2115,6 +2147,27 @@ async function mergeItemRow(pid, r, changed) {
   if (rh === '-') delete C.ibase[k]; else C.ibase[k] = rh;
   delete C.idel[k]; changed.push(k);
 }
+/* Download every picture this device needs but doesn't have (map images, lineup screenshots).
+   Independent of the "fetched up to" marks, so a picture that was skipped or failed to save
+   earlier is picked up on the next sync. A picture the server doesn't have yet is retried after a minute. */
+const IMG_TRIED = {};
+async function fetchMissingImgs() {
+  const want = {};
+  for (const it of Object.values(C.items)) {
+    if (!C.projects[it.pid]) continue;
+    const id = it.kind === 'img' ? it.id : (it.kind === 'map' || it.kind === 'util') ? it.img : null;
+    if (id && !IMG_MEM[id]) (want[it.pid] = want[it.pid] || new Set()).add(id);
+  }
+  for (const [pid, set] of Object.entries(want)) {
+    const ids = [];
+    for (const id of set) if (!(IMG_TRIED[id] > Date.now() - 60000) && !(await imgSrc(id))) ids.push(id);
+    for (let i = 0; i < ids.length; i += 3) { // a few per request: they're up to ~0.5 MB each
+      const chunk = ids.slice(i, i + 3); chunk.forEach((id) => { IMG_TRIED[id] = Date.now(); });
+      const rows = await sbFetch(`/rest/v1/project_items?select=id,data&project_id=eq.${pid}&kind=eq.img&deleted=is.false&id=in.(${chunk.map((x) => '"' + encodeURIComponent(x) + '"').join(',')})`);
+      for (const r of rows) if (r.data && r.data.src) { IMG_MEM[r.id] = r.data.src; delete IMG_TRIED[r.id]; try { await IDB.put(r.id, r.data.src); } catch (e) {} }
+    }
+  }
+}
 async function pushItems() {
   const rows = [], imgs = [];
   for (const k of new Set([...Object.keys(C.items), ...Object.keys(C.ibase), ...Object.keys(C.idel)])) {
@@ -2174,7 +2227,7 @@ function utilSvg(u, opts = {}) {
 /* ---------- small layer pages (board, sheet, util) stacked above the project page ---------- */
 function layerPage(id, render, onClick) {
   let pg = $('#' + id); const fresh = !pg;
-  if (fresh) { pg = frag(`<div class="page" id="${id}"></div>`); $('#app').appendChild(pg); pg.addEventListener('click', onClick); }
+  if (fresh) { pg = frag(`<div class="page${id === 'boardpage' ? ' wide' : ''}" id="${id}"></div>`); $('#app').appendChild(pg); pg.addEventListener('click', onClick); }
   render(pg); hydrateImgs(pg);
   if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => pg.classList.add('in')));
   return pg;
@@ -2241,11 +2294,11 @@ function renderBoardPage(pg) {
     <div class="scroll" style="padding-bottom:calc(var(--sb) + 24px)">
       <div class="crumb">${esc(mapName(b.map))}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
       <h1 class="h1" style="font-size:26px;margin:0 0 12px" data-btitle>${esc(b.title || 'Board')}</h1>
-      <div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b' })}</div>
+      <div class="blay"><div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b' })}</div>
         <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
-      <div class="btools">${TOOLS.map(toolBtn).join('')}</div>
+      <div class="bside"><div class="btools">${TOOLS.map(toolBtn).join('')}</div>
       ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
-      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>
+      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p></div></div>
     </div>`;
   const w = pg.querySelector('.bwrap'); w.scrollLeft = st[0]; w.scrollTop = st[1];
   w.querySelector('svg').style.touchAction = BTOOL === 'move' ? 'pan-x pan-y' : 'none';
