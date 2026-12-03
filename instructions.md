@@ -116,6 +116,8 @@ Text inputs are ≥16px so iOS doesn't zoom.
 - **One file app**: `index.html` holds HTML, CSS and vanilla JS. No build step, no dependencies. Push and it's live.
 - `manifest.webmanifest`, `icon.svg`, `icon-180/192/512.png` → Home Screen app.
 - `sw.js` → offline cache. The page is network-first (new versions show up on next open); icons/manifest cache-first. Bump `CACHE` in `sw.js` when the file list changes.
+- **Wider screens** (≥ 640 px, e.g. a laptop browser): the phone layout is shown as a centred 500 px column until a real desktop layout exists. Map boards are also capped by window height.
+- Common cache `pa.common` has a version `v`. v1.3 fetched notes only; v2 re-fetches every project once in full on first launch (otherwise boards / map images made before its last fetch would be skipped). Settings → Sync now also re-fetches shared projects in full.
 - **Only one scrolling `.main` is ever in the page** (the active tab); the other tab panes are kept detached in memory (`PANES`) with their scroll position saved. No `position: sticky`, no visualViewport listeners. This mirrors Muscle Maker and avoids iOS drawing its top "scrolled" blur under the status bar — keep it that way.
 - iPhone fitting (copied from Muscle Maker): `#app` is sized from the real window height; when the keyboard is open the app shrinks to the visible viewport (`html.kb`), so the toolbar sits right above the keyboard. Includes the iOS 26 Home Screen short-page workaround.
 

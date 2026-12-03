@@ -65,6 +65,8 @@ input,textarea{font-size:16px}
 .tabbar{position:fixed;left:0;right:0;bottom:0;padding:8px 12px var(--sb);display:grid;grid-template-columns:repeat(3,1fr);background:rgba(9,12,19,.94);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:10}
 .tabbar button{border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:500;height:50px;justify-content:center}
 .tabbar button.on{color:var(--text);font-weight:600}
+/* wider screens (laptop browser): keep the phone layout as a centred column until there's a real desktop layout */
+@media (min-width: 640px) { #app { left: calc(50% - 250px); right: calc(50% - 250px); border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
 .fab{position:fixed;right:20px;bottom:calc(var(--sb) + 82px);width:58px;height:58px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;z-index:11;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.kb .tabbar,html.kb .fab,html.editing .tabbar,html.editing .fab{display:none}
 
@@ -242,14 +244,15 @@ html.kb .pop{bottom:60px}
 .bcard .nm small{font-size:12px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bthumb{width:68px;height:68px;border-radius:10px;overflow:hidden;flex:none;background:#0B0F18}
 .bthumb svg{width:100%;height:100%;display:block}
-.bstage{position:relative}
+.bstage{position:relative;width:min(100%, max(260px, calc(var(--apph, 100vh) - 330px)));margin:0 auto}
 .bwrap{width:100%;aspect-ratio:1/1;overflow:auto;border-radius:14px;background:#0B0F18;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .bwrap svg{display:block;width:calc(100% * var(--z,1));height:auto;-webkit-user-select:none;user-select:none}
 .zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button:disabled{opacity:.35}
 .zoom button{width:36px;height:36px;border-radius:10px;border:0;background:rgba(15,20,32,.85);color:var(--text);display:flex;align-items:center;justify-content:center}
-.btools{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.btools{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px}
 .btools::-webkit-scrollbar{display:none}
-.btools button{flex:none;min-width:54px;height:54px;border-radius:12px;border:0;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;gap:3px;padding:0 6px}
+.btools button{flex:1 0 54px;max-width:72px;min-width:54px;height:54px;border-radius:12px;border:0;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;gap:3px;padding:0 6px}
 .btools button.on{background:var(--accent-bg);color:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-line)}
 .colors{display:flex;gap:12px;padding:8px 2px 2px}
 .colors button{width:30px;height:30px;border-radius:999px;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line2)}
@@ -308,7 +311,7 @@ const PANES = { week: document.getElementById('p-week'), notes: Object.assign(do
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1680,7 +1683,7 @@ const syncLine = () => !AUTH ? null : SY.err ? `Sync problem: ${SY.err}` : `Sync
 function settings() {
   const nd = Object.keys(S.days).length, nn = Object.keys(S.notes).length;
   const syncItems = AUTH
-    ? [{ label: 'Sync now', icon: 'sync', fn: () => { toast('Syncing…'); sync().then(() => toast(SY.err ? 'Sync problem: ' + SY.err : 'Synced')); } }, { label: 'Sign out', icon: 'share', fn: signOut }]
+    ? [{ label: 'Sync now', icon: 'sync', fn: () => { toast('Syncing…'); C.cur = {}; Promise.all([sync(), commonSync()]).then(() => { const e = SY.err || C.err; toast(e ? 'Sync problem: ' + e : 'Synced'); }); } }, { label: 'Sign out', icon: 'share', fn: signOut }]
     : [{ label: 'Sign in to sync', icon: 'sync', fn: signInSheet }];
   actions('Settings', [
     ...syncItems,
@@ -1701,8 +1704,11 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-gear]'))
    Shared notes sync like personal ones: pull per project, merge (newer edit wins), push.
    ========================================================= */
 const COMMON_KEY = 'pa.common';
-const blankC = (uid = null) => ({ uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, items: {}, ibase: {}, idel: {}, cur: {}, last: 0, err: null });
+const blankC = (uid = null) => ({ v: 2, uid, profile: null, loaded: false, projects: {}, members: {}, people: {}, notes: {}, base: {}, del: {}, items: {}, ibase: {}, idel: {}, cur: {}, last: 0, err: null });
 let C = Object.assign(blankC(), readJson(COMMON_KEY) || {});
+/* v1.3 pulled notes only and moved its "fetched up to" marks past boards / map images / pictures,
+   so after updating, fetch every project once in full. Merging makes the re-fetch harmless. */
+if (C.v !== 2) { C.cur = {}; C.v = 2; }
 let PROJ = null, C_PENDING = false, PROFILE_ASKED = false, cSyncing = null, cAgain = false, cT = 0, C_CHANGED = [];
 const saveC = () => { try { localStorage.setItem(COMMON_KEY, JSON.stringify(C)); } catch (e) {} };
 const AV_COLORS = ['#5B9BFF', '#34D3B0', '#F2A541', '#B79CFF', '#FF9FB2', '#7FD1FF'];
@@ -1923,6 +1929,7 @@ function renderProjectPage() {
   pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-pback>${I('chevL', 20, 2.2)}<span>Common</span></button>
       <div style="display:flex">${p.type === 'cs' ? '' : `<button class="iconbtn" type="button" data-pnew aria-label="New note">${I('plus', 22, 2)}</button>`}<button class="iconbtn" type="button" data-pmore aria-label="Project options">${I('more', 22)}</button></div></div>
     <div class="scroll"><div class="crumb">${I('common', 13)} ${p.type === 'cs' ? 'Counter-Strike project' : 'Shared project'}</div>
+      ${C.err ? `<p class="p" style="color:var(--danger);margin:0 0 10px">Sync problem: ${esc(C.err)}</p>` : ''}
       <h1 class="h1" style="margin:0 0 16px;word-break:break-word">${esc(p.name)}</h1>
       <div class="mrow">${mem.map((u) => `<span class="m">${avatar(u, 46)}<span>${esc((personOf(u) || {}).username || 'new member')}</span></span>`).join('')}
         <span class="m"><button class="avt" type="button" data-invite aria-label="Invite" style="--s:46px;--c:var(--surface);color:var(--accent);border:1.5px dashed var(--accent-line)">${I('plus', 20, 2)}</button><span>Invite</span></span></div>
@@ -2123,8 +2130,10 @@ async function pushItems() {
     await sbFetch('/rest/v1/project_items?on_conflict=project_id,kind,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(list.map((x) => x.row)) });
     for (const x of list) { if (x.h === '-') delete C.ibase[x.k]; else C.ibase[x.k] = x.h; delete C.idel[x.k]; }
   };
-  for (const x of imgs) await send([x]);              // pictures one at a time (they're big)
+  let imgErr = null;
+  for (const x of imgs) { try { await send([x]); } catch (e) { imgErr = e; } } // pictures one at a time (they're big); a failure doesn't block the rest
   for (let i = 0; i < rows.length; i += 100) await send(rows.slice(i, i + 100));
+  if (imgErr) throw Object.assign(new Error('A picture didn’t upload: ' + imgErr.message), { offline: imgErr.offline });
 }
 
 /* ---------- drawing a map board as SVG ---------- */
@@ -2233,7 +2242,7 @@ function renderBoardPage(pg) {
       <div class="crumb">${esc(mapName(b.map))}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
       <h1 class="h1" style="font-size:26px;margin:0 0 12px" data-btitle>${esc(b.title || 'Board')}</h1>
       <div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b' })}</div>
-        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in">${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out">${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
       <div class="btools">${TOOLS.map(toolBtn).join('')}</div>
       ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
       <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>
@@ -2382,7 +2391,7 @@ function renderUtilPage(pg) {
       <label class="field"><span>Name</span><input type="text" data-utitle placeholder="e.g. Window smoke from T spawn" maxlength="80"></label>
       <div class="chips" style="margin:12px 0 8px"><button type="button" class="chip${UMODE === 'land' ? ' on' : ''}" data-umode="land">${svg('<circle cx="12" cy="12" r="7"/>', 15, 2)} Lands here</button><button type="button" class="chip${UMODE === 'from' ? ' on' : ''}" data-umode="from"><i class="dot" style="background:${SIDE[u.side][1]}"></i> Thrown from</button></div>
       <div class="bstage"><div class="bwrap" style="--z:${BZOOM}" data-umap>${utilSvg(u, { interactive: true, big: true })}</div>
-        <div class="zoom"><button type="button" data-uzoom="1" aria-label="Zoom in">${I('plus', 18, 2.2)}</button><button type="button" data-uzoom="-1" aria-label="Zoom out">${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+        <div class="zoom"><button type="button" data-uzoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-uzoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
       <p class="p" style="margin:6px 0 14px">${UMODE === 'land' ? 'Tap where the ' + UT[u.type][0].toLowerCase() + ' lands.' : 'Tap where you stand to throw it.'}${mapImg(u.pid, u.map) ? '' : ' Tip: set a map image on the sheet (•••).'}</p>
       <label class="field"><span>How to throw it</span><textarea data-utext rows="3" placeholder="e.g. Stand in the corner, aim at the antenna tip, jump-throw" style="border:0;outline:none;background:none;resize:none;font-size:16px;padding:0;color:var(--text);font-family:inherit;line-height:1.4"></textarea></label>
       <div style="height:12px"></div>
