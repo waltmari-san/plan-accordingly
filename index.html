@@ -277,6 +277,10 @@ html.kb .pop{bottom:60px}
 .page.side-t{--accent:#F2A541;--accent-bg:#33240F;--accent-line:#7A5520;--accent-soft:#FFCF8A}
 .tr.add .ic{color:var(--accent);background:none;border:1.5px dashed var(--line2)}
 .phases{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.bmap{position:relative}
+.bacts{margin-left:auto;display:flex;gap:6px}
+.bacts button{width:34px;height:34px;border-radius:999px;border:0;background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0}
+.bacts button:disabled{opacity:.3}
 .phases .chip .dot{width:6px;height:6px;background:var(--teal)}
 .parr{position:absolute;top:50%;transform:translateY(-50%);width:26px;height:72px;border:0;background:rgba(15,20,32,.88);color:var(--text);display:flex;align-items:center;justify-content:center;z-index:2;box-shadow:0 0 0 1px var(--line2);padding:0}
 .parr.l{left:-20px;border-radius:0 12px 12px 0}
@@ -2438,19 +2442,21 @@ function renderBoardPage(pg) {
     const g = path ? svg(path, 20) : k === 't' || k === 'ct' ? `<span class="avt" style="--s:22px;--c:${SIDE[k][1]}">${SIDE[k][0][0]}</span>` : `<svg width="22" height="22" viewBox="-50 -50 100 100">${markSvg(k, 0, 0, null, 1.05)}</svg>`;
     return `<button type="button" data-tool="${k}" class="${BTOOL === k ? 'on' : ''}">${g}<span>${label}</span></button>`;
   };
-  const cur = phaseOf(b, BPHASE), prev = BPHASE ? phaseOf(b, BPHASE - 1) : null;
+  const cur = phaseOf(b, BPHASE), prev = BPHASE ? phaseOf(b, BPHASE - 1) : null, clip = readJson(BCLIP_KEY);
   const copyBtn = prev && phaseEmpty(cur) && !phaseEmpty(prev) ? `<button class="chip" type="button" data-pcopy style="margin-top:10px">${I('copy', 15, 2)} Start from ${PHASES[BPHASE - 1][0].toLowerCase()} round positions</button>` : '';
   const st = pg.querySelector('.bwrap') ? [pg.querySelector('.bwrap').scrollLeft, pg.querySelector('.bwrap').scrollTop] : [0, 0];
   pg.querySelector('[data-bhead]').innerHTML = `<button class="btn back" type="button" data-bback>${I('chevL', 20, 2.2)}<span>${esc(p ? p.name : 'Back')}</span></button>
       <div style="display:flex"><button class="iconbtn" type="button" data-bundo aria-label="Undo" ${BUNDO.length ? '' : 'style="opacity:.35"'}>${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 22)}</button><button class="iconbtn" type="button" data-bmore aria-label="Board options">${I('more', 22)}</button></div>`;
   pg.querySelector('.bmain').innerHTML = `<div class="crumb">${esc(mapName(b.map))} <i>·</i> ${SIDE[b.side] ? SIDE[b.side][0] + ' side' : 'no side yet'}${b.by && personOf(b.by) ? ' <i>·</i> edited by @' + esc(personOf(b.by).username) : ''}</div>
       <h1 class="h1" style="font-size:26px;margin:0 0 10px" data-btitle>${esc(b.title || 'Board')}</h1>
-      <div class="phases">${PHASES.map(([l], i) => `<button type="button" class="chip${i === BPHASE ? ' on' : ''}" data-phase="${i}">${l}${phaseEmpty(phaseOf(b, i)) ? '' : '<i class="dot"></i>'}</button>`).join('')}</div>
-      <div class="blay"><div class="bstage"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b', phase: BPHASE })}</div>
+      <div class="blay"><div class="bstage">
+        <div class="phases">${PHASES.map(([l], i) => `<button type="button" class="chip${i === BPHASE ? ' on' : ''}" data-phase="${i}">${l}${phaseEmpty(phaseOf(b, i)) ? '' : '<i class="dot"></i>'}</button>`).join('')}
+          <span class="bacts"><button type="button" data-bcopy aria-label="Copy this part of the round" title="Copy ${PHASES[BPHASE][0].toLowerCase()} round">${I('copy', 17, 2)}</button><button type="button" data-bpaste aria-label="Paste" title="${clip ? 'Paste ' + esc(clip.label) : 'Nothing copied yet'}" ${clip ? '' : 'disabled'}>${svg('<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.5h5v1M9.5 11h5M9.5 14.5h5"/>', 17, 2)}</button><button type="button" data-bdup aria-label="Duplicate board" title="Duplicate board">${svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8M14 11.5v5M11.5 14h5"/>', 17, 2)}</button></span></div>
+        <div class="bmap"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b', phase: BPHASE })}</div>
         <span class="plabel">${PHASES[BPHASE][0]} round</span>
         <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div>
         <button type="button" class="parr l" data-pstep="-1" aria-label="Previous part of the round" ${BPHASE === 0 ? 'disabled' : ''}>${I('chevL', 18, 2.4)}</button>
-        <button type="button" class="parr r" data-pstep="1" aria-label="Next part of the round" ${BPHASE === PHASES.length - 1 ? 'disabled' : ''}>${I('chevR', 18, 2.4)}</button></div>
+        <button type="button" class="parr r" data-pstep="1" aria-label="Next part of the round" ${BPHASE === PHASES.length - 1 ? 'disabled' : ''}>${I('chevR', 18, 2.4)}</button></div></div>
       <div class="bside"><div class="btools">${TOOLS.map(toolBtn).join('')}</div>
       ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
       <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>${copyBtn}</div></div>`;
@@ -2460,6 +2466,32 @@ function renderBoardPage(pg) {
 }
 function boardSave(b) { putItem(b); renderBoardPage(); }
 function boardSnap(b) { const ph = phaseOf(b, BPHASE); BUNDO.push(JSON.stringify({ i: BPHASE, d: { tokens: ph.tokens || [], strokes: ph.strokes || [], marks: ph.marks || [] } })); if (BUNDO.length > 60) BUNDO.shift(); }
+/* board clipboard: one part of a round (players, utility, drawings), kept on this device so it can be pasted on any board */
+const BCLIP_KEY = 'pa.boardclip';
+function copyPart(b) {
+  const ph = phaseOf(b, BPHASE);
+  if (phaseEmpty(ph)) return toast(`${PHASES[BPHASE][0]} round is empty — nothing to copy`);
+  const label = `${PHASES[BPHASE][0].toLowerCase()} round of “${b.title || 'Board'}”`;
+  try { localStorage.setItem(BCLIP_KEY, JSON.stringify({ map: b.map, label, d: { tokens: ph.tokens || [], strokes: ph.strokes || [], marks: ph.marks || [] } })); } catch (e) {}
+  renderBoardPage(); toast(`Copied ${label}`);
+}
+function pastePart(b) {
+  const c = readJson(BCLIP_KEY); if (!c) return;
+  const go = () => {
+    boardSnap(b); const ph = phaseW(b, BPHASE), fresh = (l, p) => (l || []).map((o) => Object.assign(JSON.parse(JSON.stringify(o)), { id: p + uid() }));
+    ph.tokens = fresh(c.d.tokens, 'p'); ph.marks = fresh(c.d.marks, 'm'); ph.strokes = fresh(c.d.strokes, 's');
+    boardSave(b); toast(`Pasted onto ${PHASES[BPHASE][0].toLowerCase()} round`, () => { const s = BUNDO.pop(); const cb = curBoard(); if (s && cb) { const u = JSON.parse(s); BPHASE = u.i; Object.assign(phaseW(cb, u.i), u.d); boardSave(cb); } });
+  };
+  const notes = [];
+  if (c.map !== b.map) notes.push(`It was copied from a ${mapName(c.map)} board, so positions won’t match this map.`);
+  if (!phaseEmpty(phaseOf(b, BPHASE))) notes.push(`It replaces what’s on ${PHASES[BPHASE][0].toLowerCase()} round now (Undo brings it back).`);
+  if (!notes.length) return go();
+  actions(`Paste ${c.label}?`, [{ label: 'Paste', icon: 'copy', fn: go }, { label: 'Cancel', fn: () => {} }], notes.join(' '));
+}
+function duplicateBoard(b) {
+  const c = putItem(Object.assign(JSON.parse(JSON.stringify(b)), { id: 'b' + uid(), title: (b.title || 'Board') + ' (copy)' }));
+  refreshCs(); openBoard(c.pid, c.id); toast('Duplicated — you’re on the copy');
+}
 function setPhase(i) { BPHASE = Math.max(0, Math.min(PHASES.length - 1, i)); BDRAG = null; renderBoardPage(); }
 function copyPrevPhase(b) {
   if (!BPHASE) return;
@@ -2476,6 +2508,9 @@ function boardClick(e) {
   const ps = t.closest('[data-pstep]'); if (ps) return setPhase(BPHASE + (+ps.dataset.pstep));
   const ph = t.closest('[data-phase]'); if (ph) return setPhase(+ph.dataset.phase);
   if (t.closest('[data-pcopy]')) return copyPrevPhase(b);
+  if (t.closest('[data-bcopy]')) return copyPart(b);
+  if (t.closest('[data-bpaste]')) return pastePart(b);
+  if (t.closest('[data-bdup]')) return duplicateBoard(b);
   const tool = t.closest('[data-tool]'); if (tool) { BTOOL = tool.dataset.tool; renderBoardPage(); return; }
   const col = t.closest('[data-color]'); if (col) { BCOLOR = col.dataset.color; renderBoardPage(); return; }
   const z = t.closest('[data-zoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.zoom) * 0.5)); renderBoardPage(); return; }
@@ -2488,8 +2523,6 @@ function boardClick(e) {
       const go = (side) => { b.side = side; csToggle(b.pid + ':' + b.map, true); csToggle(b.pid + ':' + b.map + ':' + side, true); boardSave(b); renderProjectPage(); toast(`Moved to ${mapName(b.map)} / ${SIDE[side][0]} side`); };
       SIDE[b.side] ? go(b.side === 't' ? 'ct' : 't') : pickSide('Move to which side?', go);
     } },
-    ...(BPHASE ? [{ label: `Copy players & utility from ${PHASES[BPHASE - 1][0].toLowerCase()} round`, icon: 'copy', fn: () => copyPrevPhase(b) }] : []),
-    { label: 'Duplicate', icon: 'copy', fn: () => { const c = putItem(Object.assign(JSON.parse(JSON.stringify(b)), { id: 'b' + uid(), title: (b.title || 'Board') + ' (copy)' })); openBoard(c.pid, c.id); toast('Duplicated'); } },
     { label: `Clear drawings (${PHASES[BPHASE][0].toLowerCase()} round)`, icon: 'trash', fn: () => { boardSnap(b); phaseW(b, BPHASE).strokes = []; boardSave(b); } },
     { label: 'Delete board', icon: 'trash', danger: true, fn: () => confirmSheet(`Delete “${b.title || 'Board'}”?`, 'It’s deleted for everyone in the project, with all three parts of the round and the note.', 'Delete board', () => { delItem(b); BOARD = null; BNOTE = null; closeLayer('boardpage'); renderProjectPage(); }) }
   ]);
