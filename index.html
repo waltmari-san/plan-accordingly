@@ -272,6 +272,9 @@ html.kb .pop{bottom:60px}
 .tr .ic.th{width:44px;height:44px;padding:0;overflow:hidden;background:#0B0F18;margin:4px 0}
 .tr .ic.th svg{width:100%;height:100%;display:block}
 .tr.add .nm b{color:var(--accent);font-weight:600}
+.tr.mapf .ic{color:var(--text)}
+/* a T board is themed in the T colour (CT boards keep the app's blue) */
+.page.side-t{--accent:#F2A541;--accent-bg:#33240F;--accent-line:#7A5520;--accent-soft:#FFCF8A}
 .tr.add .ic{color:var(--accent);background:none;border:1.5px dashed var(--line2)}
 .phases{display:flex;align-items:center;gap:6px;margin:0 0 10px}
 .phases .chip .dot{width:6px;height:6px;background:var(--teal)}
@@ -357,7 +360,7 @@ const PANES = { week: document.getElementById('p-week'), notes: Object.assign(do
    Data lives in localStorage under KEY. See instructions.md.
    ========================================================= */
 const KEY = 'pa.v1';
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1373,14 +1376,14 @@ function showNotePage(focusTitle) {
   let orig = n.title.trim();
   const size = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
   size();
-  ta.addEventListener('input', () => { n.title = ta.value.replace(/\n/g, ' '); noteTouched(id); size(); });
+  ta.addEventListener('input', () => { (getNote(id) || n).title = ta.value.replace(/\n/g, ' '); noteTouched(id); size(); });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); noteEd.focusStart(); } });
   ta.addEventListener('blur', () => {
     const now = n.title.trim(), pre = proj ? proj.name + '/' : '';
     if (orig && now && orig !== now) { renameLinks(pre + orig, pre + now); renderWeek(); }
     orig = now || orig; renderTree(); renderProjectPage();
   });
-  noteEd = new Editor($('.ed-host', pg), { md: n.md, ph: 'Start writing…', onChange: (md) => { n.md = md; noteTouched(id); } });
+  noteEd = new Editor($('.ed-host', pg), { md: n.md, ph: 'Start writing…', onChange: (md) => { (getNote(id) || n).md = md; noteTouched(id); } }); // getNote: sync may have replaced the object while the page was open
   pg.onclick = (e) => {
     if (e.target.closest('[data-back]')) return goBack();
     if (e.target.closest('[data-nmore]')) return actions(ntitle(n), shared ? [
@@ -1518,10 +1521,15 @@ function setAuth(b) {
 async function sbFetch(path, opt = {}, auth = true) {
   const headers = Object.assign({ apikey: SB.key, 'Content-Type': 'application/json' }, opt.headers || {});
   if (auth) { const t = await accessToken(); if (!t) throw Object.assign(new Error('Not signed in'), { status: 401 }); headers.Authorization = 'Bearer ' + t; }
-  let r;
-  try { r = await fetch(SB.url + path, Object.assign({}, opt, { headers })); }
-  catch (e) { throw Object.assign(new Error('Offline — will sync when you’re back online'), { offline: true }); }
-  const txt = await r.text(); let body = null; try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = txt; }
+  /* a request that hangs (bad signal, metro) gives up after a while instead of blocking sync until the app restarts */
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), opt.timeout || (opt.method && opt.method !== 'GET' ? 45000 : 20000));
+  const offline = () => Object.assign(new Error('Offline — saved on this device, will sync when you’re back online'), { offline: true });
+  let r, txt;
+  try { r = await fetch(SB.url + path, Object.assign({}, opt, { headers, signal: ctl.signal })); txt = await r.text(); }
+  catch (e) { throw offline(); }
+  finally { clearTimeout(tm); }
+  let body = null; try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = txt; }
+  if (r.ok && typeof body === 'string' && /^\s*</.test(body)) throw offline(); // a Wi-Fi login page answered instead of the server
   if (!r.ok) {
     const msg = (body && (body.msg || body.message || body.error_description || body.error)) || ('HTTP ' + r.status);
     const code = body && (body.code || body.error_code);
@@ -1536,10 +1544,34 @@ async function accessToken() {
   if (Date.now() / 1000 < AUTH.expires_at - 60) return AUTH.access_token;
   if (!refreshing) refreshing = (async () => {
     try { setAuth(await sbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: AUTH.refresh_token }) }, false)); }
-    catch (e) { if (!e.offline && e.status && e.status < 500) { setAuth(null); toast('Signed out of sync — sign in again in settings'); } throw e; }
+    catch (e) { // sign out only when the server really says the sign-in is no longer valid (not on a Wi-Fi portal's odd reply)
+      if (!e.offline && (e.status === 400 || e.status === 401) && /refresh.?token|invalid.?grant|session/i.test(e.message)) { setAuth(null); toast('Signed out of sync — sign in again in settings'); }
+      throw e;
+    }
     finally { refreshing = null; }
   })();
   await refreshing; return AUTH && AUTH.access_token;
+}
+/* Safety net: whenever sync replaces something you changed on this device (another device's edit was newer),
+   your version is kept here first. Settings → Recovered text. Last 40, on this device only. */
+const RESCUE_KEY = 'pa.rescue';
+function keepCopy(what, text) {
+  text = String(text || '').trim(); if (!text) return;
+  const list = readJson(RESCUE_KEY) || [];
+  if (list.some((x) => x.what === what && x.text === text)) return;
+  list.unshift({ t: Date.now(), what, text });
+  try { localStorage.setItem(RESCUE_KEY, JSON.stringify(list.slice(0, 40))); } catch (e) {}
+  toast(`A newer edit from another device replaced “${what}” — your version is in Settings → Recovered text`);
+}
+const rescueText = (o) => o ? [o.title || o.name || '', o.md || o.text || ''].filter((x) => x.trim()).join('\n\n') : '';
+function recoveredSheet() {
+  const list = readJson(RESCUE_KEY) || [];
+  if (!list.length) return actions('Recovered text', [{ label: 'Done', fn: () => {} }], 'Nothing here. When sync ever replaces something you wrote on this phone with a newer edit from another device, your version is kept here.');
+  actions('Recovered text', list.map((x, i) => ({ label: `${x.what} · ${when(x.t)}`, icon: 'doc', fn: () => actions(x.what, [
+    { label: 'Copy text', icon: 'copy', fn: () => (navigator.clipboard ? navigator.clipboard.writeText(x.text) : Promise.reject()).then(() => toast('Copied'), () => ask('Recovered text', x.text, 'Done', () => {})) },
+    { label: 'Save as a new note', icon: 'doc', fn: () => { const n = createNote(null, x.what + ' (recovered)'); n.md = x.text; n.u = Date.now(); saveSoon(); renderTree(); toast('Saved in Notes'); } },
+    { label: 'Delete', icon: 'trash', danger: true, fn: () => { const l = readJson(RESCUE_KEY) || []; l.splice(i, 1); try { localStorage.setItem(RESCUE_KEY, JSON.stringify(l)); } catch (e) {} } }
+  ], x.text.slice(0, 160)) })), 'Your own versions that a newer edit from another device replaced. Newest first.');
 }
 function applyItem(k, data) {
   const i = k.indexOf(':'), kind = k.slice(0, i), id = k.slice(i + 1);
@@ -1582,12 +1614,14 @@ async function doSync() {
     const rh = hsh(remote), lh = hsh(L);
     if (rh === lh) { if (rh === '-') delete SY.base[k]; else SY.base[k] = rh; continue; }
     const localChanged = lh !== (SY.base[k] || '-');
-    let take = !localChanged;
-    if (localChanged) {
-      const rt = (r.data && r.data.u) || Date.parse(r.updated_at) || 0;
-      const lt = L ? (L.u || 0) : (SY.del[k] || 0);
-      take = rt > lt;
-    }
+    const rt = (r.data && r.data.u) || Date.parse(r.updated_at) || 0, lt = L ? (L.u || 0) : (SY.del[k] || 0);
+    let take = localChanged ? rt > lt : true;
+    /* On bad signal a save can reach the server late, after a newer one (the phone saw it fail, the server got it anyway).
+       That older version must never replace the newer one here: compare edit times even when nothing changed locally,
+       and push ours again. */
+    if (!localChanged && L && rt < lt) { take = false; SY.base[k] = rh; }
+    if (take && localChanged && L && !k.startsWith('folder:') && rescueText(L) !== rescueText(remote)) keepCopy(k.startsWith('day:') ? 'Day ' + k.slice(4) : (L.title || L.name || 'Untitled'), rescueText(L));
+    if (take && remote && !localChanged && isTyping() && ((k === 'note:' + NAV[NAV.length - 1]) || (k === 'day:' + openDay))) keepCopy((remote.title || 'Day ' + k.slice(4)) + ' (other device)', rescueText(remote)); // you're typing in it: your next keystroke wins, theirs is kept
     if (take) { applyItem(k, remote); if (rh === '-') delete SY.base[k]; else SY.base[k] = rh; delete SY.del[k]; changed = true; }
   }
   SY.cursor = cursor;
@@ -1741,6 +1775,7 @@ function settings() {
   actions('Settings', [
     ...syncItems,
     { label: 'Editor guide', icon: 'doc', fn: guide },
+    { label: `Recovered text${(readJson(RESCUE_KEY) || []).length ? ' (' + (readJson(RESCUE_KEY) || []).length + ')' : ''}`, icon: 'copy', fn: recoveredSheet },
     { label: 'Export backup', icon: 'down', fn: exportData },
     { label: 'Import backup', icon: 'up', fn: () => $('#importFile').click() },
     { label: 'Erase all data', icon: 'trash', danger: true, fn: () => confirmSheet('Erase everything?', AUTH ? 'Deletes every day and note on this device and in your account. You can undo right after.' : 'Deletes every day and note on this device. You can undo right after.', 'Erase all data', () => {
@@ -1875,8 +1910,11 @@ async function doCommonSync() {
       const rh = hsh(remote), lh = hsh(L);
       if (rh === lh) { if (rh === '-') delete C.base[k]; else C.base[k] = rh; continue; }
       const localChanged = lh !== (C.base[k] || '-');
-      let take = !localChanged;
-      if (localChanged) take = ((r.data && r.data.u) || Date.parse(r.updated_at) || 0) > (L ? (L.u || 0) : (C.del[k] || 0));
+      const rt = (r.data && r.data.u) || Date.parse(r.updated_at) || 0, lt = L ? (L.u || 0) : (C.del[k] || 0);
+      let take = localChanged ? rt > lt : true;
+      if (!localChanged && L && rt < lt) { take = false; C.base[k] = rh; } // an older save that arrived late: keep ours, push it again
+      if (take && localChanged && L && rescueText(L) !== rescueText(remote)) keepCopy((C.projects[pid] ? C.projects[pid].name + ' / ' : '') + (L.title || 'Untitled'), rescueText(L));
+      if (take && remote && !localChanged && isTyping() && NAV[NAV.length - 1] === 's:' + k) keepCopy((remote.title || 'Untitled') + ' (other device)', rescueText(remote));
       if (take) {
         if (remote) C.notes[k] = Object.assign({ id: r.id, pid }, remote); else delete C.notes[k];
         if (rh === '-') delete C.base[k]; else C.base[k] = rh;
@@ -2183,9 +2221,11 @@ async function mergeItemRow(pid, r, changed) {
   const rh = hsh(remote), lh = hsh(L);
   if (rh === lh) { if (rh === '-') delete C.ibase[k]; else C.ibase[k] = rh; return; }
   const localChanged = lh !== (C.ibase[k] || '-');
-  let take = !localChanged;
-  if (localChanged) take = ((r.data && r.data.u) || Date.parse(r.updated_at) || 0) > (L ? (L.u || 0) : (C.idel[k] || 0));
+  const rt = (r.data && r.data.u) || Date.parse(r.updated_at) || 0, lt = L ? (L.u || 0) : (C.idel[k] || 0);
+  let take = localChanged ? rt > lt : true;
+  if (!localChanged && L && rt < lt) { C.ibase[k] = rh; return; } // an older save that arrived late: keep ours, push it again
   if (!take) return;
+  if (localChanged && L && (r.kind === 'board' || r.kind === 'util' || r.kind === 'sheet') && rescueText(L) !== rescueText(remote) && (L.md || L.text)) keepCopy(L.title || r.kind, rescueText(L));
   if (remote) {
     if (r.kind === 'img' && r.data && r.data.src) { try { await IDB.put(r.id, r.data.src); IMG_MEM[r.id] = r.data.src; } catch (e) {} }
     C.items[k] = Object.assign({ pid, kind: r.kind, id: r.id }, remote);
@@ -2301,14 +2341,14 @@ function boardTree(p) {
   for (const [m, name] of MAPS) {
     const bs = all.filter((b) => b.map === m), k = p.id + ':' + m, open = !!CSO[k];
     const n = (s) => bs.filter((b) => b.side === s).length;
-    h += `<div class="tr f${open ? ' open' : ''}" style="--d:0"><button class="trm" type="button" data-csf="${esc(k)}"><span class="chev">${I('chevR', 14, 2.2)}</span><span class="ic">${I('folder', 18)}</span><span class="nm"><b class="${bs.length ? '' : 'un'}">${esc(name)}</b>${bs.length ? `<small>${n('t')} T · ${n('ct')} CT</small>` : ''}</span><span class="cnt">${bs.length || ''}</span></button></div>`;
+    h += `<div class="tr f mapf${open ? ' open' : ''}" style="--d:0"><button class="trm" type="button" data-csf="${esc(k)}"><span class="chev">${I('chevR', 14, 2.2)}</span><span class="ic">${I('folder', 18)}</span><span class="nm"><b class="${bs.length ? '' : 'un'}">${esc(name)}</b>${bs.length ? `<small>${n('t')} T · ${n('ct')} CT</small>` : ''}</span><span class="cnt">${bs.length || ''}</span></button></div>`;
     if (!open) continue;
     for (const [s, [lab, col]] of Object.entries(SIDE)) {
       const sb = bs.filter((b) => b.side === s).sort((a, b) => b.u - a.u), ks = k + ':' + s, o2 = !!CSO[ks];
       h += `<div class="tr f${o2 ? ' open' : ''}" style="--d:1;--guide:block"><button class="trm" type="button" data-csf="${esc(ks)}"><span class="chev">${I('chevR', 14, 2.2)}</span><span class="ic" style="color:${col}">${I('folder', 18)}</span><span class="nm"><b>${lab} side</b></span><span class="cnt">${sb.length}</span></button></div>`;
       if (!o2) continue;
       h += sb.map((b) => boardRow(b, 2)).join('');
-      h += `<div class="tr add" style="--d:2;--guide:block"><button class="trm" type="button" data-newboard="${m}:${s}"><span class="chev"></span><span class="ic">${I('plus', 18, 2)}</span><span class="nm"><b>New ${lab} board</b></span></button></div>`;
+      h += `<div class="tr add" style="--d:2;--guide:block;--accent:${col}"><button class="trm" type="button" data-newboard="${m}:${s}"><span class="chev"></span><span class="ic">${I('plus', 18, 2)}</span><span class="nm"><b>New ${lab} board</b></span></button></div>`;
     }
     h += bs.filter((b) => !SIDE[b.side]).sort((a, b) => b.u - a.u).map((b) => boardRow(b, 1, 'no side yet')).join(''); // boards from before T / CT folders
   }
@@ -2387,6 +2427,7 @@ function mountBoardNote(pg, b) {
 function renderBoardPage(pg) {
   pg = pg || $('#boardpage'); const b = curBoard(); if (!pg) return; if (!b) { closeLayer('boardpage'); BOARD = null; BNOTE = null; return; }
   const p = C.projects[b.pid];
+  pg.classList.toggle('side-t', b.side === 't');
   if (!pg.querySelector('.bmain')) {
     pg.innerHTML = `<div class="pagehead" data-bhead></div>
       <div class="scroll" style="padding-bottom:calc(var(--sb) + 24px)"><div class="bmain"></div>
