@@ -238,6 +238,13 @@ html.kb .pop{bottom:60px}
 .cs-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .cs-actions button{height:74px;border:0;border-radius:14px;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:600}
 .cs-actions button svg{color:var(--accent)}
+.sech{display:flex;align-items:center;justify-content:space-between;margin:20px 0 2px;min-height:32px}
+.secq{width:32px;height:32px;border-radius:999px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0;margin-right:-6px}
+.secq.on{background:var(--surface);color:var(--text)}
+.search.sm{height:40px;margin:4px 0 6px;gap:8px;padding:0 12px}
+.search.sm input{font-size:16px}
+mark{background:var(--accent-bg);color:var(--accent-soft);border-radius:3px;padding:0 1px}
+.bwrap [data-k="token"],.bwrap [data-k="mark"]{touch-action:none}
 .bcard{display:flex;gap:12px;align-items:center;width:100%;border:0;background:none;padding:10px 0;border-bottom:1px solid var(--row);text-align:left;color:var(--text)}
 .bcard .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .bcard .nm b{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -252,6 +259,7 @@ html.kb .pop{bottom:60px}
   .blay .btools { padding-top: 0; }
 }
 .bwrap{width:100%;aspect-ratio:1/1;overflow:auto;border-radius:14px;background:#0B0F18;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.bwrap.panning{cursor:grabbing}
 .bwrap svg{display:block;width:calc(100% * var(--z,1));height:auto;-webkit-user-select:none;user-select:none}
 .zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button:disabled{opacity:.35}
@@ -2026,6 +2034,7 @@ function onSignedIn() {
 
 /* ---------- project page ---------- */
 function openProject(pid) {
+  if (PROJ !== pid) for (const k of Object.keys(CSQ)) CSQ[k] = null;
   PROJ = pid;
   let pg = $('#projpage'); const fresh = !pg;
   if (fresh) { pg = frag('<div class="page" id="projpage"></div>'); $('#app').appendChild(pg); pg.addEventListener('click', projClick); }
@@ -2042,6 +2051,11 @@ function closeProject() {
 function renderProjectPage() {
   const pg = $('#projpage'); if (!pg) return;
   const p = C.projects[PROJ]; if (!p) { closeProject(); return; }
+  if (p.type === 'cs') {
+    csSearchBind(pg);
+    const a = document.activeElement; // typing in a search field: only refresh the results, so the field and keyboard stay
+    if (a && a.matches && a.matches('[data-csq]') && pg.contains(a) && CSQ[a.dataset.csq] != null) { csSearchRefresh(pg, p); return; }
+  }
   const mem = C.members[p.id] || [], ns = projNotes(p.id).sort((a, b) => b.u - a.u);
   const st = pg.querySelector('.scroll') ? pg.querySelector('.scroll').scrollTop : 0;
   pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-pback>${I('chevL', 20, 2.2)}<span>Common</span></button>
@@ -2054,6 +2068,7 @@ function renderProjectPage() {
       ${p.type === 'cs' ? '<div style="height:16px"></div>' + csProjectHtml(p) : `<p class="sec" style="margin:20px 0 0">Notes</p>
       <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${n.by && personOf(n.by) ? ' · @' + esc(personOf(n.by).username) : ''}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty">No notes yet. Tap + to write the first one.</div>'}</div>`}</div>`;
   pg.querySelector('.scroll').scrollTop = st;
+  $$('[data-csq]', pg).forEach((inp) => { inp.value = CSQ[inp.dataset.csq] || ''; });
   hydrateImgs(pg);
 }
 function projClick(e) {
@@ -2365,13 +2380,75 @@ function csProjectHtml(p) {
       <button type="button" data-newboard>${I('pencil', 22)}Board</button>
       <button type="button" data-newsheet>${svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>', 22)}Utility sheet</button>
       <button type="button" data-pnew>${I('doc', 22)}Note</button></div>
-    <p class="sec" style="margin:20px 0 0">Boards</p>
-    <div class="tree" style="margin-top:6px">${boardTree(p)}</div>
-    <p class="sec" style="margin:20px 0 4px">Utility sheets</p>
-    ${sheets.length ? sheets.map((sh) => { const us = itemsOf2(p.id, 'util').filter((u) => u.sheet === sh.id);
+    ${csSecHead('boards', 'Boards')}
+    ${CSQ.boards != null ? `<div class="tree" data-csres="boards">${csResults(p, 'boards')}</div>` : `<div class="tree" style="margin-top:6px">${boardTree(p)}</div>`}
+    ${csSecHead('utils', 'Utility sheets')}
+    ${CSQ.utils != null ? `<div data-csres="utils">${csResults(p, 'utils')}</div>` : sheets.length ? sheets.map((sh) => { const us = itemsOf2(p.id, 'util').filter((u) => u.sheet === sh.id);
       return `<button class="bcard" type="button" data-sheet="${sh.id}"><span class="bthumb">${utilSvg(us[0] || { pid: p.id, map: sh.map, type: 'smoke' })}</span><span class="nm"><b>${esc(sh.title || 'Utility')}</b><small>${esc(mapName(sh.map))} · ${us.length} util${us.length === 1 ? '' : 's'}${csWho(sh)}</small></span></button>`; }).join('') : '<div class="empty" style="padding:14px 8px">No utility sheets yet.</div>'}
-    <p class="sec" style="margin:20px 0 0">Notes</p>
-    <div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${csWho(n)}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty" style="padding:14px 8px">No notes yet.</div>'}</div>`;
+    ${csSecHead('notes', 'Notes')}
+    ${CSQ.notes != null ? `<div class="tree" data-csres="notes">${csResults(p, 'notes')}</div>` : `<div class="tree">${ns.length ? ns.map((n) => `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${esc(ntitle(n))}</b><small>${esc(when(n.u))}${csWho(n)}${n.md ? ' · ' + esc(firstLine(n.md)) : ''}</small></span></button></div>`).join('') : '<div class="empty" style="padding:14px 8px">No notes yet.</div>'}</div>`}`;
+}
+
+/* ---------- search in a CS project: a looking glass next to Boards / Utility sheets / Notes ----------
+   Opens a field under the title; the section then lists matches instead of its normal content.
+   Utility search finds single utils (never whole sheets); tapping one opens it directly.
+   Every word typed must appear somewhere (title, strat note / text, map, side, type, sheet name). */
+const CSQ = { boards: null, utils: null, notes: null }; // null = closed, '' = open and empty
+const CSQ_PH = { boards: 'Search boards', utils: 'Search utility', notes: 'Search notes' };
+function csSecHead(k, label) {
+  const on = CSQ[k] != null;
+  return `<div class="sech"><p class="sec">${label}</p><button type="button" class="secq${on ? ' on' : ''}" data-csqo="${k}" aria-label="${on ? 'Close search' : CSQ_PH[k]}">${on ? svg('<path d="M6 6l12 12M18 6L6 18"/>', 16, 2.2) : I('search', 16)}</button></div>` +
+    (on ? `<label class="search sm">${I('search', 16)}<input type="search" data-csq="${k}" placeholder="${CSQ_PH[k]}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>` : '');
+}
+const qWords = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
+const qRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const qPat = (w) => w.length <= 2 ? '(?<![a-z0-9])' + qRe(w) + '(?![a-z0-9])' : qRe(w); // short words (t, ct, he) only as whole words
+const qHit = (hay, ws) => ws.every((w) => new RegExp(qPat(w), 'i').test(hay));
+function qMark(text, ws) { // escape, then highlight the words
+  text = String(text); if (!ws.length) return esc(text);
+  const re = new RegExp('(' + ws.slice().sort((a, b) => b.length - a.length).map(qPat).join('|') + ')', 'gi');
+  return text.split(re).map((part, i) => i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part)).join('');
+}
+function qSnip(text, ws) { // a short piece of text around the first word found in it
+  const t = plain(text || '').replace(/\s+/g, ' ').trim(), l = t.toLowerCase();
+  let i = -1; for (const w of ws) { const m = new RegExp(qPat(w), 'i').exec(l), j = m ? m.index : -1; if (j >= 0 && (i < 0 || j < i)) i = j; }
+  if (i < 0) return '';
+  const a = Math.max(0, i - 28); return (a ? '…' : '') + t.slice(a, i + 70) + (i + 70 < t.length ? '…' : '');
+}
+function csResults(p, k) {
+  const q = (CSQ[k] || '').trim(), ws = qWords(q);
+  if (!ws.length) return `<div class="empty" style="padding:14px 8px">${k === 'utils' ? 'Type a util name, a type (smoke, flash, molly, HE), a side, a map or a word from “How to throw it”.' : k === 'boards' ? 'Type a board name, a map, a side or a word from the strat notes.' : 'Type a title or a word from a note.'}</div>`;
+  const none = `<div class="empty" style="padding:14px 8px">Nothing matches “${esc(q)}”.</div>`;
+  if (k === 'boards') {
+    const hits = itemsOf2(p.id, 'board').filter((b) => qHit([b.title || 'Board', mapName(b.map), SIDE[b.side] ? SIDE[b.side][0] + ' side' : '', b.md || ''].join(' \n '), ws)).sort((a, b) => b.u - a.u);
+    return hits.length ? hits.map((b) => { const sn = qSnip(b.md, ws);
+      return `<div class="tr n"><button class="trm" type="button" data-board="${b.id}"><span class="ic th">${boardSvg(b, { uid: 'q' + b.id })}</span><span class="nm"><b>${qMark(b.title || 'Board', ws)}</b><small>${qMark(mapName(b.map) + ' · ' + (SIDE[b.side] ? SIDE[b.side][0] + ' side' : 'no side yet'), ws)}${sn ? ' · ' + qMark(sn, ws) : ''}</small></span></button></div>`; }).join('') : none;
+  }
+  if (k === 'utils') {
+    const sheets = {}; for (const sh of itemsOf2(p.id, 'sheet')) sheets[sh.id] = sh;
+    const hits = itemsOf2(p.id, 'util').filter((u) => sheets[u.sheet] && qHit([u.title || '', UT[u.type][0], u.type === 'he' ? 'grenade' : '', SIDE[u.side || 't'][0], sheets[u.sheet].title || '', mapName(u.map), u.text || ''].join(' \n '), ws))
+      .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    return hits.length ? hits.map((u) => { const sh = sheets[u.sheet], sn = qSnip(u.text, ws);
+      return `<button class="bcard" type="button" data-qutil="${esc(u.sheet)}:${esc(u.id)}"><span class="bthumb">${utilSvg(u)}</span><span class="nm"><b>${qMark(u.title || UT[u.type][0], ws)}</b>
+        <small><i class="dot" style="background:${UT[u.type][1]}"></i> ${qMark(UT[u.type][0] + ' · ' + SIDE[u.side || 't'][0] + ' · ' + (sh.title || 'Utility') + ' (' + mapName(u.map) + ')', ws)}${sn ? ' · ' + qMark(sn, ws) : ''}</small></span></button>`; }).join('') : none;
+  }
+  const hits = projNotes(p.id).filter((n) => qHit(n.title + ' \n ' + n.md, ws)).sort((a, b) => b.u - a.u);
+  return hits.length ? hits.map((n) => { const sn = qSnip(n.md, ws);
+    return `<div class="tr n"><button class="trm" type="button" data-sn="${esc(sharedKey(n))}"><span class="ic">${I('doc', 18)}</span><span class="nm"><b class="${n.title.trim() ? '' : 'un'}">${qMark(ntitle(n), ws)}</b><small>${esc(when(n.u))}${csWho(n)}${sn ? ' · ' + qMark(sn, ws) : ''}</small></span></button></div>`; }).join('') : none;
+}
+function csSearchRefresh(pg, p) { for (const k of Object.keys(CSQ)) { const el = pg.querySelector(`[data-csres="${k}"]`); if (el && CSQ[k] != null) { el.innerHTML = csResults(p, k); hydrateImgs(el); } } }
+function csSearchBind(pg) {
+  if (pg._csq) return; pg._csq = true;
+  pg.addEventListener('input', (e) => {
+    const inp = e.target.closest && e.target.closest('[data-csq]'); if (!inp) return;
+    const p = C.projects[PROJ]; if (!p) return;
+    CSQ[inp.dataset.csq] = inp.value; csSearchRefresh(pg, p);
+  });
+  pg.addEventListener('keydown', (e) => {
+    const inp = e.target.closest && e.target.closest('[data-csq]'); if (!inp) return;
+    if (e.key === 'Escape') { CSQ[inp.dataset.csq] = null; renderProjectPage(); }
+    if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+  });
 }
 function newBoard(p, map, side) {
   ask(`New ${SIDE[side][0]} board on ${mapName(map)}`, '', 'Create', (title) => {
@@ -2380,6 +2457,13 @@ function newBoard(p, map, side) {
   });
 }
 function csProjectClick(t, p) {
+  const qo = t.closest('[data-csqo]');
+  if (qo) {
+    const k = qo.dataset.csqo, open = CSQ[k] == null; CSQ[k] = open ? '' : null; renderProjectPage();
+    if (open) { const inp = $('#projpage [data-csq="' + k + '"]'); if (inp) inp.focus(); }
+    return;
+  }
+  const qu = t.closest('[data-qutil]'); if (qu) { const [sid, uidv] = qu.dataset.qutil.split(':'); if (document.activeElement) document.activeElement.blur(); return openUtil(p.id, sid, uidv); }
   const f = t.closest('[data-csf]'); if (f) { csToggle(f.dataset.csf); renderProjectPage(); return; }
   const nb = t.closest('[data-newboard]');
   if (nb) {
@@ -2392,6 +2476,113 @@ function csProjectClick(t, p) {
   const b = t.closest('[data-board]'); if (b) return openBoard(p.id, b.dataset.board);
   const sh = t.closest('[data-sheet]'); if (sh) return openSheet(p.id, sh.dataset.sheet);
   return false;
+}
+
+/* ---------- map zoom (boards and the util map) ----------
+   Two fingers pinch-zoom into the spot between them (and pan while pinching); the mouse wheel / trackpad pinch
+   zooms into the spot under the pointer; zoomed in, dragging the map (Move tool on a board, anywhere on the util map,
+   or with the middle mouse button) pans it, with a little momentum. The +/− buttons zoom into the middle.
+   .bwrap stays a plain scroll box: the SVG inside is (100% × --z) wide, panning = scrollLeft / scrollTop. */
+const ZMAX = 4;
+let MZ_PANNED = 0, UZOOM = 1; // time a pan ended, so the click it causes doesn't place anything
+const curZ = (w) => +w.style.getPropertyValue('--z') || 1;
+function mapTouch(w) { // one finger: draw / drag / pan by us when zoomed, page scroll when not
+  const svgEl = w.querySelector('svg'); if (!svgEl) return;
+  const page = w.closest('.page'), z = curZ(w);
+  svgEl.style.touchAction = page && page.id === 'boardpage' && BTOOL !== 'move' ? 'none' : z > 1.001 ? 'none' : 'pan-y';
+}
+function setZ(w, z, bx, by, ox, oy) { // put map point (bx, by) — in px at zoom 1 — under (ox, oy) — px from the box's top-left
+  w.style.setProperty('--z', z); if (w.closest('#utilpage')) UZOOM = z; else BZOOM = z;
+  w.scrollLeft = bx * z - ox; w.scrollTop = by * z - oy;
+}
+function zoomTo(w, z, cx, cy) {
+  z = Math.max(1, Math.min(ZMAX, z)); if (z < 1.03) z = 1;
+  const r = w.getBoundingClientRect(), z0 = curZ(w);
+  if (cx == null) { cx = r.left + w.clientWidth / 2; cy = r.top + w.clientHeight / 2; }
+  const ox = cx - r.left, oy = cy - r.top;
+  setZ(w, z, (w.scrollLeft + ox) / z0, (w.scrollTop + oy) / z0, ox, oy);
+  zoomUi(w);
+}
+function zoomStep(pg, dir) { const w = pg && pg.querySelector('.bwrap'); if (w) zoomTo(w, curZ(w) * (dir > 0 ? 1.5 : 1 / 1.5)); }
+function zoomUi(w) {
+  const stage = w.closest('.bstage') || w.parentNode, z = curZ(w);
+  $$('.zoom button', stage).forEach((b) => { b.disabled = +(b.dataset.zoom || b.dataset.uzoom) > 0 ? z >= ZMAX - 0.001 : z <= 1; });
+  mapTouch(w);
+}
+function bindMapZoom(pg) {
+  if (!pg || pg._zoom) return; pg._zoom = true;
+  let P = null, T = null, glide = 0;
+  const stopGlide = () => { cancelAnimationFrame(glide); glide = 0; };
+  /* wheel / trackpad: zoom where the pointer is */
+  pg.addEventListener('wheel', (e) => {
+    const w = e.target.closest('.bwrap'); if (!w) return;
+    const dy = Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)));
+    const z0 = curZ(w); if (dy > 0 && z0 <= 1) return; // fully out: let the page scroll on
+    e.preventDefault(); stopGlide();
+    zoomTo(w, z0 * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0022)), e.clientX, e.clientY);
+  }, { passive: false });
+  pg.addEventListener('gesturestart', (e) => { if (e.target.closest && e.target.closest('.bwrap')) e.preventDefault(); }); // Safari: no page zoom
+  /* two fingers: pinch-zoom + pan */
+  const two = (e) => { const a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }; };
+  pg.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    const w = [...e.touches].map((t) => t.target.closest && t.target.closest('.bwrap')).find(Boolean); if (!w) return;
+    e.preventDefault(); stopGlide(); P = null;
+    const m = two(e), r = w.getBoundingClientRect(), z0 = curZ(w);
+    T = { w, d0: m.d, z0, bx: (w.scrollLeft + m.x - r.left) / z0, by: (w.scrollTop + m.y - r.top) / z0 };
+  }, { passive: false });
+  pg.addEventListener('touchmove', (e) => {
+    if (!T) return; if (e.touches.length < 2) return;
+    e.preventDefault();
+    const m = two(e), r = T.w.getBoundingClientRect();
+    const z = Math.max(1, Math.min(ZMAX, T.z0 * m.d / T.d0));
+    setZ(T.w, z, T.bx, T.by, m.x - r.left, m.y - r.top);
+  }, { passive: false });
+  const tend = (e) => {
+    if (!T || e.touches.length >= 2) return;
+    const w = T.w; T = null; MZ_PANNED = Date.now();
+    if (curZ(w) < 1.03) zoomTo(w, 1); else zoomUi(w);
+  };
+  pg.addEventListener('touchend', tend); pg.addEventListener('touchcancel', tend);
+  /* one pointer: drag to pan when zoomed in */
+  pg.addEventListener('pointerdown', (e) => {
+    const w = e.target.closest('.bwrap'); if (!w || T) return;
+    stopGlide();
+    if (e.isPrimary === false || P) { P = null; return; }
+    const mid = e.button === 1;
+    if (!mid && e.button !== 0) return;
+    if (!mid) {
+      if (curZ(w) <= 1) return;
+      if (pg.id === 'boardpage' && (BTOOL !== 'move' || (e.target.closest('[data-id]') && e.target.closest('[data-id]').dataset.k !== 'stroke'))) return;
+    }
+    if (mid) e.preventDefault();
+    P = { w, id: e.pointerId, x: e.clientX, y: e.clientY, sl: w.scrollLeft, st: w.scrollTop, moved: false, vx: 0, vy: 0, t: performance.now(), lx: e.clientX, ly: e.clientY };
+  });
+  pg.addEventListener('pointermove', (e) => {
+    if (!P || e.pointerId !== P.id || T) return;
+    const dx = e.clientX - P.x, dy = e.clientY - P.y;
+    if (!P.moved && Math.hypot(dx, dy) < 6) return;
+    if (!P.moved) { P.moved = true; P.w.classList.add('panning'); }
+    e.preventDefault();
+    P.w.scrollLeft = P.sl - dx; P.w.scrollTop = P.st - dy;
+    const now = performance.now(), dt = Math.max(1, now - P.t);
+    P.vx = 0.7 * P.vx + 0.3 * (e.clientX - P.lx) / dt; P.vy = 0.7 * P.vy + 0.3 * (e.clientY - P.ly) / dt;
+    P.t = now; P.lx = e.clientX; P.ly = e.clientY;
+  });
+  const pend = (e) => {
+    if (!P || e.pointerId !== P.id) return;
+    const p = P; P = null; p.w.classList.remove('panning'); if (!p.moved) return;
+    MZ_PANNED = Date.now();
+    let vx = performance.now() - p.t > 80 ? 0 : p.vx, vy = performance.now() - p.t > 80 ? 0 : p.vy, last = performance.now();
+    const step = (now) => { // a little momentum, like a native scroll
+      const dt = now - last; last = now;
+      p.w.scrollLeft -= vx * dt; p.w.scrollTop -= vy * dt;
+      const k = Math.pow(0.994, dt); vx *= k; vy *= k;
+      glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
+    };
+    if (Math.hypot(vx, vy) > 0.1) glide = requestAnimationFrame(step);
+  };
+  pg.addEventListener('pointerup', pend); pg.addEventListener('pointercancel', pend);
 }
 
 /* ---------- board page ---------- */
@@ -2418,7 +2609,7 @@ const curBoard = () => BOARD && getItem(BOARD.pid, 'board', BOARD.id);
 function openBoard(pid, id) {
   const old = $('#boardpage'); if (old && (!BOARD || BOARD.id !== id)) { old.innerHTML = ''; } // e.g. after Duplicate: rebuild with the new board's note
   BOARD = { pid, id }; BTOOL = 'move'; BZOOM = 1; BUNDO = []; BPHASE = 0; BNOTE = null;
-  layerPage('boardpage', renderBoardPage, boardClick); bindBoard();
+  layerPage('boardpage', renderBoardPage, boardClick); bindBoard(); bindMapZoom($('#boardpage'));
 }
 /* the strat note under the board: the same editor as every other note */
 function mountBoardNote(pg, b) {
@@ -2454,14 +2645,14 @@ function renderBoardPage(pg) {
           <span class="bacts"><button type="button" data-bcopy aria-label="Copy this part of the round" title="Copy ${PHASES[BPHASE][0].toLowerCase()} round">${I('copy', 17, 2)}</button><button type="button" data-bpaste aria-label="Paste" title="${clip ? 'Paste ' + esc(clip.label) : 'Nothing copied yet'}" ${clip ? '' : 'disabled'}>${svg('<rect x="6" y="4.5" width="12" height="16" rx="2.5"/><path d="M9.5 4.5V3.5h5v1M9.5 11h5M9.5 14.5h5"/>', 17, 2)}</button><button type="button" data-bdup aria-label="Duplicate board" title="Duplicate board">${svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8M14 11.5v5M11.5 14h5"/>', 17, 2)}</button></span></div>
         <div class="bmap"><div class="bwrap" style="--z:${BZOOM}">${boardSvg(b, { interactive: true, uid: 'b', phase: BPHASE })}</div>
         <span class="plabel">${PHASES[BPHASE][0]} round</span>
-        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div>
+        <div class="zoom"><button type="button" data-zoom="1" aria-label="Zoom in" ${BZOOM >= ZMAX ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-zoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div>
         <button type="button" class="parr l" data-pstep="-1" aria-label="Previous part of the round" ${BPHASE === 0 ? 'disabled' : ''}>${I('chevL', 18, 2.4)}</button>
         <button type="button" class="parr r" data-pstep="1" aria-label="Next part of the round" ${BPHASE === PHASES.length - 1 ? 'disabled' : ''}>${I('chevR', 18, 2.4)}</button></div></div>
       <div class="bside"><div class="btools">${TOOLS.map(toolBtn).join('')}</div>
       ${BTOOL === 'pen' || BTOOL === 'arrow' ? `<div class="colors">${PEN_COLORS.map((c) => `<button type="button" data-color="${c}" class="${c === BCOLOR ? 'on' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>` : ''}
-      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Zoomed in, swipe to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>${copyBtn}</div></div>`;
+      <p class="p" style="margin-top:6px">${{ move: 'Drag players and utility. Pinch or scroll to zoom; drag the map to pan.', t: 'Tap the map to place the next T player.', ct: 'Tap the map to place the next CT player.', pen: 'Draw routes, crossfires, anything.', arrow: 'Drag to draw an arrow.', erase: 'Tap a player, utility or line to remove it.' }[BTOOL] || 'Tap the map to place it.'}</p>${copyBtn}</div></div>`;
   const w = pg.querySelector('.bwrap'); w.scrollLeft = st[0]; w.scrollTop = st[1];
-  w.querySelector('svg').style.touchAction = BTOOL === 'move' ? 'pan-x pan-y' : 'none';
+  mapTouch(w);
   hydrateImgs(pg.querySelector('.bmain'));
 }
 function boardSave(b) { putItem(b); renderBoardPage(); }
@@ -2513,7 +2704,7 @@ function boardClick(e) {
   if (t.closest('[data-bdup]')) return duplicateBoard(b);
   const tool = t.closest('[data-tool]'); if (tool) { BTOOL = tool.dataset.tool; renderBoardPage(); return; }
   const col = t.closest('[data-color]'); if (col) { BCOLOR = col.dataset.color; renderBoardPage(); return; }
-  const z = t.closest('[data-zoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.zoom) * 0.5)); renderBoardPage(); return; }
+  const z = t.closest('[data-zoom]'); if (z) { zoomStep(t.closest('.page'), +z.dataset.zoom); return; }
   if (t.closest('[data-bundo]')) { const s = BUNDO.pop(); if (s) { const u = JSON.parse(s); BPHASE = u.i; Object.assign(phaseW(b, u.i), u.d); boardSave(b); } return; }
   if (t.closest('[data-btitle]')) return ask('Rename board', b.title, 'Save', (v) => { b.title = v; boardSave(b); });
   if (t.closest('[data-bmore]')) return actions(b.title || 'Board', [
@@ -2531,7 +2722,18 @@ function boardClick(e) {
 function svgPt(svgEl, e) { const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svgEl.getScreenCTM().inverse()); return [Math.round(Math.max(0, Math.min(1000, q.x))), Math.round(Math.max(0, Math.min(1000, q.y)))]; }
 function bindBoard() {
   const pg = $('#boardpage'); if (!pg || pg._bound) return; pg._bound = true;
+  const touches = new Set();
+  pg.addEventListener('touchstart', (e) => { // grabbing a player or utility never scrolls the page
+    if (BTOOL === 'move' && e.touches.length === 1 && e.target.closest && e.target.closest('.bwrap [data-k="token"], .bwrap [data-k="mark"]')) e.preventDefault();
+  }, { passive: false });
+  const cancelDrag = () => { // a second finger came down: it's a pinch, not a stroke or a drag
+    const d = BDRAG; BDRAG = null; if (!d) return;
+    if (d.draw) d.path.remove(); else { d.obj.x = d.ox; d.obj.y = d.oy; d.el.setAttribute('transform', `translate(${d.ox} ${d.oy})`); }
+    BUNDO.pop();
+  };
   pg.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') { touches.add(e.pointerId); if (touches.size > 1) return cancelDrag(); }
+    if (e.button === 1) return; // middle button pans (map zoom)
     const svgEl = e.target.closest('.bwrap svg'); const b = curBoard(); if (!svgEl || !b) return;
     const pt = svgPt(svgEl, e), hit = e.target.closest('[data-id]'), cur = phaseOf(b, BPHASE);
     if (BTOOL === 'move') {
@@ -2539,7 +2741,7 @@ function bindBoard() {
       e.preventDefault();
       const list = hit.dataset.k === 'token' ? cur.tokens || [] : cur.marks || [], obj = list.find((o) => o.id === hit.dataset.id); if (!obj) return;
       boardSnap(b);
-      BDRAG = { svgEl, obj, el: hit, dx: obj.x - pt[0], dy: obj.y - pt[1], moved: false };
+      BDRAG = { svgEl, obj, el: hit, ox: obj.x, oy: obj.y, dx: obj.x - pt[0], dy: obj.y - pt[1], moved: false };
       svgEl.setPointerCapture && svgEl.setPointerCapture(e.pointerId);
       return;
     }
@@ -2587,7 +2789,8 @@ function bindBoard() {
     } else if (!d.moved) { BUNDO.pop(); return; }
     boardSave(b);
   };
-  pg.addEventListener('pointerup', end); pg.addEventListener('pointercancel', end);
+  const up = (e) => { touches.delete(e.pointerId); end(); };
+  pg.addEventListener('pointerup', up); pg.addEventListener('pointercancel', up);
 }
 
 /* ---------- utility sheet page ---------- */
@@ -2658,13 +2861,15 @@ function openUtil(pid, sheetId, id) {
   const sh = getItem(pid, 'sheet', sheetId), ex = id && getItem(pid, 'util', id);
   UDRAFT = ex ? JSON.parse(JSON.stringify(ex)) : { pid, kind: 'util', id: 'x' + uid(), sheet: sheetId, map: sh.map, title: '', type: 'smoke', side: 't', land: null, from: null, text: '', img: null, img2: null, _new: true };
   UDRAFT._orig = JSON.stringify(itemData(UDRAFT));
-  UMODE = UDRAFT.land ? 'from' : 'land';
-  layerPage('utilpage', renderUtilPage, utilClick); bindUtil();
+  UMODE = UDRAFT.land ? 'from' : 'land'; UZOOM = 1;
+  const old = $('#utilpage'); if (old) old.innerHTML = '';
+  layerPage('utilpage', renderUtilPage, utilClick); bindUtil(); bindMapZoom($('#utilpage'));
 }
 function renderUtilPage(pg) {
   pg = pg || $('#utilpage'); const u = UDRAFT; if (!pg || !u) return;
-  const ta = pg.querySelector('[data-utext]'), ti = pg.querySelector('[data-utitle]');
+  const ta = pg.querySelector('[data-utext]'), ti = pg.querySelector('[data-utitle]'), ow = pg.querySelector('.bwrap'), os = pg.querySelector('.scroll');
   if (ta) u.text = ta.value; if (ti) u.title = ti.value;
+  const st = ow ? [ow.scrollLeft, ow.scrollTop] : [0, 0], pst = os ? os.scrollTop : 0;
   pg.innerHTML = `<div class="pagehead"><button class="btn back" type="button" data-uback>${I('chevL', 20, 2.2)}<span>Cancel</span></button>
       <div style="display:flex;align-items:center">${u._new ? '' : `<button class="iconbtn" type="button" data-udel aria-label="Delete">${I('trash', 20)}</button>`}<button class="btn" type="button" data-usave style="font-weight:700">Save</button></div></div>
     <div class="scroll">
@@ -2673,8 +2878,8 @@ function renderUtilPage(pg) {
         <span style="width:8px"></span>${Object.entries(SIDE).map(([k, v]) => `<button type="button" class="chip${u.side === k ? ' on' : ''}" data-uside="${k}"><i class="dot" style="background:${v[1]}"></i>${v[0]}</button>`).join('')}</div>
       <label class="field"><span>Name</span><input type="text" data-utitle placeholder="e.g. Window smoke from T spawn" maxlength="80"></label>
       <div class="chips" style="margin:12px 0 8px"><button type="button" class="chip${UMODE === 'land' ? ' on' : ''}" data-umode="land">${svg('<circle cx="12" cy="12" r="7"/>', 15, 2)} Lands here</button><button type="button" class="chip${UMODE === 'from' ? ' on' : ''}" data-umode="from"><i class="dot" style="background:${SIDE[u.side][1]}"></i> Thrown from</button></div>
-      <div class="bstage"><div class="bwrap" style="--z:${BZOOM}" data-umap>${utilSvg(u, { interactive: true, big: true })}</div>
-        <div class="zoom"><button type="button" data-uzoom="1" aria-label="Zoom in" ${BZOOM >= 3 ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-uzoom="-1" aria-label="Zoom out" ${BZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
+      <div class="bstage"><div class="bwrap" style="--z:${UZOOM}" data-umap>${utilSvg(u, { interactive: true, big: true })}</div>
+        <div class="zoom"><button type="button" data-uzoom="1" aria-label="Zoom in" ${UZOOM >= ZMAX ? 'disabled' : ''}>${I('plus', 18, 2.2)}</button><button type="button" data-uzoom="-1" aria-label="Zoom out" ${UZOOM <= 1 ? 'disabled' : ''}>${svg('<path d="M5 12h14"/>', 18, 2.2)}</button></div></div>
       <p class="p" style="margin:6px 0 14px">${UMODE === 'land' ? 'Tap where the ' + UT[u.type][0].toLowerCase() + ' lands.' : 'Tap where you stand to throw it.'}${mapImg(u.pid, u.map) ? '' : ' Tip: set a map image on the sheet (•••).'}</p>
       <label class="field"><span>How to throw it</span><textarea data-utext rows="3" placeholder="e.g. Stand in the corner, aim at the antenna tip, jump-throw" style="border:0;outline:none;background:none;resize:none;font-size:16px;padding:0;color:var(--text);font-family:inherit;line-height:1.4"></textarea></label>
       <div style="height:12px"></div>
@@ -2685,8 +2890,9 @@ function renderUtilPage(pg) {
         : `<button type="button" class="shotc add" data-uimg="${f}">${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>', 22)}<b>${l}</b><small>${h}</small></button>`).join('')}</div>
       <div style="height:30px"></div>
     </div>`;
+  pg.querySelector('.scroll').scrollTop = pst;
   pg.querySelector('[data-utitle]').value = u.title || ''; pg.querySelector('[data-utext]').value = u.text || '';
-  pg.querySelector('.bwrap svg').style.touchAction = BZOOM > 1 ? 'pan-x pan-y' : 'manipulation';
+  const w = pg.querySelector('.bwrap'); w.scrollLeft = st[0]; w.scrollTop = st[1]; mapTouch(w);
   hydrateImgs(pg);
 }
 function utilClose(discard) {
@@ -2700,7 +2906,7 @@ function utilClick(e) {
   const ty = t.closest('[data-utype]'); if (ty) { u.type = ty.dataset.utype; return renderUtilPage(); }
   const sd = t.closest('[data-uside]'); if (sd) { u.side = sd.dataset.uside; return renderUtilPage(); }
   const md = t.closest('[data-umode]'); if (md) { UMODE = md.dataset.umode; return renderUtilPage(); }
-  const z = t.closest('[data-uzoom]'); if (z) { BZOOM = Math.max(1, Math.min(3, BZOOM + (+z.dataset.uzoom) * 0.5)); return renderUtilPage(); }
+  const z = t.closest('[data-uzoom]'); if (z) return zoomStep(pg, +z.dataset.uzoom);
   const ui = t.closest('[data-uimg]');
   if (ui) { const f = ui.dataset.uimg; return pickFile(async (file) => { try { const old = u[f]; u[f] = await addImage(u.pid, file, 1600); if (old && old !== JSON.parse(u._orig)[f]) dropImg(u.pid, old); renderUtilPage(); } catch (err) { toast('Could not read that picture'); } }); }
   const ud = t.closest('[data-uimgdel]'); if (ud) { u[ud.dataset.uimgdel] = null; return renderUtilPage(); }
@@ -2718,7 +2924,7 @@ function utilClick(e) {
 function bindUtil() {
   const pg = $('#utilpage'); if (!pg || pg._bound) return; pg._bound = true;
   pg.addEventListener('click', (e) => {
-    const svgEl = e.target.closest('[data-umap] svg'); if (!svgEl || !UDRAFT) return;
+    const svgEl = e.target.closest('[data-umap] svg'); if (!svgEl || !UDRAFT || Date.now() - MZ_PANNED < 350) return;
     const pt = svgPt(svgEl, e);
     if (UMODE === 'land') { UDRAFT.land = pt; if (!UDRAFT.from) UMODE = 'from'; } else UDRAFT.from = pt;
     renderUtilPage();
